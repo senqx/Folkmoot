@@ -125,8 +125,7 @@ const runtime = [
     'verify.cjs',
     'worker.cjs'
   ].map(name => 'benchmarks/tideglass/' + name),
-  'examples/cli-adapter.cjs',
-  'examples/ollama-adapter.cjs'
+  'examples/cli-adapter.cjs'
 ]
 function dashboardPort() {
   const port = Number(process.env.AGORA_PORT || 4317)

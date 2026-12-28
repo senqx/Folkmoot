@@ -27,24 +27,24 @@ Replace MODEL_ID with the server's exact alias. Use qwen38 or gemma31 as the fir
 
 Results stay under ignored runs/review/LABEL. Run one writer per label. Rerun the same command with identical settings to reuse completed responses and ballots. Save a separate checkout for a different configuration. Keep the JSONL and raw ballot files private. Scoring reads completed pairs and writes runs/review/scores.json. The individual count has 15 trials per completed pair. Corrected and lost count respectively solo mistakes the team fixed and solo successes the team lost. Wall time includes gaps between recorded requests. Measure startup and cooldown separately.
 
-After all three runs, `node benchmarks/review/scores.cjs best` selects the highest team score, then fewer false approvals, higher solo score and lower request time. To repeat with Ollama, use the same weights and a label such as `ollama-gemma26` with the actual Ollama model tag and port. This uses /api/chat and checks /api/ps for GPU placement. Document any template and runtime differences.
+After all three runs, `node benchmarks/review/scores.cjs best` selects the highest team score, then fewer false approvals, higher solo score and lower request time.
 
 The standalone runner does not create Agora projects or Telegram events. For a development trial use Ember separately.
 
 ## Monitor in Workspace
 
-Use the same label for the dashboard and runner. Supported labels are `gemma26`, `gemma31` and `qwen38`. Add the `ollama-` prefix for Ollama. The monitor reads local results and works independently of project sessions.
+Use the same label for the dashboard and runner. Supported labels are `gemma26`, `gemma31` and `qwen38`. The monitor reads local results and works independently of project sessions.
 
 On Linux and macOS, start the dashboard in one terminal.
 
 ```sh
-AGORA_REVIEW_LABEL=ollama-gemma26 node agora.cjs serve
+AGORA_REVIEW_LABEL=gemma26 node agora.cjs serve
 ```
 
 In PowerShell, run these commands instead.
 
 ```powershell
-$env:AGORA_REVIEW_LABEL = 'ollama-gemma26'
+$env:AGORA_REVIEW_LABEL = 'gemma26'
 node agora.cjs serve
 ```
 

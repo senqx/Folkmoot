@@ -42,36 +42,6 @@ const models = [
     size: 18323733440,
     hash: '38bd64c852c4b460434cc7162fa9bdcf242faf86502581a754cb72956bb17f84',
     rev: 'c1ac76e99d5513b141e8adde7288b85c3f9c32ec'
-  },
-  {
-    id: 'r1qa7',
-    title: 'DeepSeek-R1 7B',
-    name: 'DeepSeek-R1-Distill-Qwen-7B',
-    role: 'Testing',
-    description: 'Propose focused test cases and reproduction steps.',
-    ram: 16,
-    optional: true,
-    offset: 8,
-    repo: 'bartowski/DeepSeek-R1-Distill-Qwen-7B-GGUF',
-    file: 'DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf',
-    size: 4683073504,
-    hash: '731ece8d06dc7eda6f6572997feb9ee1258db0784827e642909d9b565641937b',
-    rev: '361004151d4f4f6b446dc5e6d46fbf4422a80d5f'
-  },
-  {
-    id: 'r1qa32',
-    title: 'DeepSeek-R1 32B',
-    name: 'DeepSeek-R1-Distill-Qwen-32B',
-    role: 'Testing',
-    description: 'Investigate complex edge cases and disputed results.',
-    ram: 32,
-    optional: true,
-    offset: 9,
-    repo: 'bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF',
-    file: 'DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf',
-    size: 19851335840,
-    hash: 'bed9b0f551f5b95bf9da5888a48f0f87c37ad6b72519c4cbd775f54ac0b9fc62',
-    rev: '1dc8cf9ffa5dd333057ea1b09ccf4772d8726dec'
   }
 ]
 const runtimes = {
@@ -228,7 +198,6 @@ function list() {
       role: m.role,
       description: m.description,
       ram: m.ram,
-      optional: !!m.optional,
       offline: process.env.AGORA_OFFLINE === '1',
       quantization: m.file.includes('UD-Q4') ? 'UD-Q4_K_M' : 'Q4_K_M',
       hostRam: Math.round(require('node:os').totalmem() / 1024 ** 3),

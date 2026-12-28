@@ -9,13 +9,9 @@
 *.pem
 *.agora.json
 
-# Benchmarks, tests and packaged output
+# Benchmark results and test workspaces
 /runs/
-/benchmarks/tideglass/output/
-/benchmarks/tideglass/releases/
 /agora-test-*/
-/dist/
-/coverage/
 
 # Version 0.1 kept workspace data in the installation root. `node agora.cjs` moves it into data/.
 /projects/

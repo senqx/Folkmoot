@@ -29,20 +29,19 @@ function audit(id) {
   const directions = new Map()
   function verifyMessage(e, q, discussion = false) {
     assert(!e.truncated && !e.defaulted && e.raw && q.cards[e.evidence], 'Invalid private response')
-    const parsed =
-      q.protocol === voting.protocol
-        ? voting.classify(
-            e.raw,
-            q.cards,
-            q.tests,
-            discussion,
-            q.submission,
-            q.policy === 'consensus',
-            q.disputePolicy,
-            q.executable
-          )
-        : voting.parse(e.raw, Object.keys(q.cards), discussion)
-    if (q.protocol === voting.protocol) assert.equal(parsed.nonblocking, e.nonblocking)
+    const parsed = voting.protocols.includes(q.protocol)
+      ? voting.classify(
+          e.raw,
+          q.cards,
+          q.tests,
+          discussion,
+          q.submission,
+          q.policy === 'consensus',
+          q.disputePolicy,
+          q.executable
+        )
+      : voting.parse(e.raw, Object.keys(q.cards), discussion)
+    if (voting.protocols.includes(q.protocol)) assert.equal(parsed.nonblocking, e.nonblocking)
     if (voting.verifiedConsensus(q.disputePolicy)) assert.equal(e.proof, parsed.proof, 'Unverified proof')
     if (q.executable) assert.deepEqual(e.challenge, parsed.challenge, 'Challenge differs from ballot')
     for (const [k, v] of Object.entries(parsed))
@@ -241,7 +240,7 @@ function audit(id) {
   function checkDeliberation(e) {
     const q = rounds.get(e.decision)
     assert(
-      [voting.protocol, 'deliberation-v1'].includes(q?.protocol) &&
+      [...voting.protocols, 'deliberation-v1'].includes(q?.protocol) &&
         !q.end &&
         !q.unavailable &&
         q.session === e.session &&
@@ -301,7 +300,7 @@ function audit(id) {
     } else {
       if (e.singleRound) {
         assert(
-          q.protocol === voting.protocol &&
+          voting.protocols.includes(q.protocol) &&
             q.phase === 'initial' &&
             q.initial.size === q.eligible.size &&
             !q.voters.size,
