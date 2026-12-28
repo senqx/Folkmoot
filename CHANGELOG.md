@@ -66,4 +66,4 @@ Notable changes for people who run Agora. Saved sessions keep the voting rule th
 
 ## 0.1.0
 
-First public release. The implementation review for this release is [archived](https://github.com/senqx/Agora/blob/5f4dbfc9058f380cb44bb38725fe576440816367/docs/archive/implementation-review.md).
+First public release. The implementation review for this release is [archived](https://github.com/senqx/Agora/blob/c08f1a4af7329685e99e4e337c4875c0660f140b/docs/archive/implementation-review.md).
