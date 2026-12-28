@@ -981,6 +981,7 @@ function createHub({ host, instance, pages }) {
       // recovery read these fields, so each session records them.
       workflowPolicy: 'tasks-v1',
       repairPolicy: 'investigate-v1',
+      acceptancePolicy: 'all-values-v1',
       reviewPolicy: 'independent-v1',
       votingProtocol: voting.protocol,
       votingPolicy: 'consensus',
