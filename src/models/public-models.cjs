@@ -78,14 +78,30 @@ const { spawn, execFile } = require('node:child_process')
 const run = require('node:util').promisify(execFile)
 const root = path.join(require('../paths.cjs').data, '.agora-models')
 const runtime = runtimes[process.platform + '-' + process.arch]
-const vulkan = process.platform === 'win32' &&
-  process.arch === 'x64' && {
+// Vulkan builds of the same runtime run on NVIDIA, AMD and Intel GPUs. On Apple silicon the
+// standard build already runs on Metal.
+const gpuRuntimes = {
+  'win32-x64': {
     url: 'https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-win-vulkan-x64.zip',
     hash: 'd1921e88a33f0d43b6a81cfd2703cecb46fa418c3a126834a6bcf7314f21f1ef',
     size: 30533185
+  },
+  'linux-x64': {
+    url: 'https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-ubuntu-vulkan-x64.tar.gz',
+    hash: '2758f180d2ef525e76e9204e47148f381c5c2640f6a83dcb147ea5c733c6219a',
+    size: 28818510
   }
+}
+const gpuRuntime = gpuRuntimes[process.platform + '-' + process.arch] || (process.platform === 'darwin' && runtime)
 function gpuAvailable() {
-  return Boolean(vulkan || process.env.AGORA_LLAMA_SERVER || (process.platform === 'darwin' && runtime))
+  return Boolean(gpuRuntime || process.env.AGORA_LLAMA_SERVER)
+}
+// The GPUs a runtime can use, from llama-server --list-devices. A software renderer such as
+// llvmpipe runs on the CPU, so it does not count as a GPU.
+function gpuDevices(output) {
+  return [...output.matchAll(/^\s*(?:Vulkan|CUDA|Metal|ROCm|HIP|SYCL|MUSA|CANN)\d*:\s*(.+)$/gim)]
+    .map(match => match[1].trim())
+    .filter(name => !/llvmpipe|lavapipe|swiftshader|software/i.test(name))
 }
 function offloadedLayers(line) {
   return Number(line.match(/\bload_tensors:\s+offloaded (\d+)\/\d+ layers to GPU\b/i)?.[1] || 0)
@@ -168,11 +184,11 @@ async function executable(state) {
     if (!path.isAbsolute(f) || !fs.statSync(f).isFile()) throw Error('Set AGORA_LLAMA_SERVER to a local executable.')
     return f
   }
-  const runtime = (state.gpu && vulkan) || runtimes[process.platform + '-' + process.arch]
-  if (!runtime) throw Error('Provide AGORA_LLAMA_SERVER for this platform or connect another provider.')
-  const file = path.join(root, path.basename(runtime.url))
+  const build = (state.gpu && gpuRuntime) || runtime
+  if (!build) throw Error('Provide AGORA_LLAMA_SERVER for this platform or connect another provider.')
+  const file = path.join(root, path.basename(build.url))
   state.phase = state.cacheOnly ? 'Checking runtime' : 'Downloading runtime'
-  await download(file, runtime, state)
+  await download(file, build, state)
   const dir = fs.mkdtempSync(path.join(root, 'bin-'))
   state.dir = dir
   await run(systemTool('tar'), ['-xf', file, '-C', dir], { windowsHide: true, timeout: 60000 }).catch(() => {
@@ -193,6 +209,8 @@ function list() {
       gpuAvailable: gpuAvailable(),
       gpu,
       gpuLayers: loaded ? s.layers : undefined,
+      device: loaded && s.gpu ? s.device : undefined,
+      note: s?.note,
       id: m.id,
       title: m.title,
       role: m.role,
@@ -209,22 +227,37 @@ function list() {
       phase: s?.phase,
       error: s?.error,
       progress: s?.part ? size(s.part) : 0,
-      runtimeSize: process.env.AGORA_LLAMA_SERVER ? 0 : ((gpu && vulkan) || runtime)?.size
+      runtimeSize: process.env.AGORA_LLAMA_SERVER ? 0 : ((gpu && gpuRuntime) || runtime)?.size
     }
   })
 }
 let busy = false
-function start(id, gpu = false, resumeOnly = false) {
+// gpu is 'auto', true or false. Auto uses a GPU when the runtime finds one and otherwise the CPU.
+function start(id, gpu = 'auto', resumeOnly = false) {
   const m = models.find(x => x.id === id)
   if (!m) throw Error('Unknown public model.')
   if (children.has(id)) return
   if (busy) throw Error('Another installation is running.')
-  if (typeof gpu !== 'boolean' || (gpu && !gpuAvailable()))
+  if (![true, false, 'auto'].includes(gpu) || (gpu === true && !gpuAvailable()))
     throw Error('Use a GPU-enabled AGORA_LLAMA_SERVER on this platform.')
-  const state = { phase: 'Starting', gpu, layers: 0, cacheOnly: resumeOnly || process.env.AGORA_OFFLINE === '1' }
+  const state = {
+    phase: 'Starting',
+    gpu: gpu === 'auto' ? gpuAvailable() : gpu,
+    auto: gpu === 'auto',
+    layers: 0,
+    cacheOnly: resumeOnly || process.env.AGORA_OFFLINE === '1'
+  }
   busy = true
   states.set(id, state)
   launch(m, state)
+    .catch(async e => {
+      // An automatic start that the GPU could not load runs again on the CPU.
+      if (!state.auto || !state.gpu || state.phase !== 'Loading') throw e
+      children.get(id)?.stdin.end()
+      for (let n = 0; n < 60 && children.has(id); n++) await sleep(250)
+      Object.assign(state, { gpu: false, layers: 0, device: undefined, note: 'The GPU could not load the model' })
+      return launch(m, state)
+    })
     .catch(e => {
       state.error =
         e.message.length > 190
@@ -241,6 +274,8 @@ function start(id, gpu = false, resumeOnly = false) {
 async function launch(m, state) {
   const slots = Number(process.env.AGORA_PUBLIC_SLOTS || 1)
   if (!Number.isInteger(slots) || slots < 1 || slots > 8) throw Error('Set AGORA_PUBLIC_SLOTS from 1 to 8.')
+  // A review carries the full source of a version. Hosts with 48 GB or more give each request room for larger projects.
+  const context = require('node:os').totalmem() >= 48 * 1024 ** 3 ? 32768 : 16384
   if (children.size && require('node:os').totalmem() < 48 * 1024 ** 3)
     throw Error('Stop the other local model first. These two models need more memory than a 32 GB system provides.')
   const provider = 'agora_' + m.id,
@@ -266,7 +301,14 @@ async function launch(m, state) {
     if (disk.bavail * disk.bsize < m.size - size(weight + '.part') + 512 * 1024 ** 2)
       throw Error('Free more disk space for the model and runtime, then retry.')
   }
-  const exe = await executable(state)
+  let exe = await executable(state).catch(error => {
+    // Without the GPU build, for example offline, an automatic start uses the CPU build.
+    if (!state.auto || !state.gpu) throw error
+    if (state.dir) fs.rmSync(state.dir, { force: true, recursive: true })
+    state.gpu = false
+    state.note = 'No GPU runtime available'
+    return executable(state)
+  })
   if (state.gpu) {
     state.phase = 'Checking GPU'
     const result = await run(exe, ['--list-devices'], {
@@ -274,11 +316,17 @@ async function launch(m, state) {
       windowsHide: true,
       timeout: 30000
     }).catch(() => null)
-    if (
-      !result ||
-      !/^\s*(?:Vulkan|CUDA|Metal|ROCm|HIP|SYCL|MUSA|CANN)\d*:/im.test(result.stdout + '\n' + result.stderr)
-    )
-      throw Error('No supported GPU detected. Check your runtime and drivers or turn off GPU acceleration.')
+    const [device] = result ? gpuDevices(result.stdout + '\n' + result.stderr) : []
+    if (device) state.device = device
+    else if (!state.auto)
+      throw Error('No supported GPU detected. Check your runtime and drivers, or start the model without the GPU.')
+    else {
+      // No usable GPU. Use the CPU build instead.
+      state.gpu = false
+      state.note = 'No GPU found'
+      if (state.dir) fs.rmSync(state.dir, { force: true, recursive: true })
+      exe = await executable(state)
+    }
   }
   state.phase = state.cacheOnly ? 'Checking model' : 'Downloading model'
   await download(weight, { ...m, url: 'https://huggingface.co/' + m.repo + '/resolve/' + m.rev + '/' + m.file }, state)
@@ -296,7 +344,7 @@ async function launch(m, state) {
     '-np',
     String(slots),
     '-c',
-    String(16384 * slots),
+    String(context * slots),
     // The pinned server reports the actual layer count at verbosity 4.
     ...(state.gpu ? ['--verbosity', '4'] : []),
     '--gpu-layers',
@@ -346,15 +394,17 @@ async function launch(m, state) {
     }
     if (state.gpu && !state.layers)
       throw Error(
-        'GPU offload could not be verified. Turn off GPU acceleration or check the runtime and available memory.'
+        'GPU offload could not be verified. Start the model without the GPU or check the runtime and available memory.'
       )
     const cfg = registry.load(),
       p = cfg.providers.find(x => x.name === provider)
     if (p && p.url !== url) throw Error('Provider changed during installation.')
-    if (!p) cfg.providers.push({ name: provider, url, managed: m.id, gpu: state.gpu })
+    // An automatic choice is remembered as automatic, so a restart checks the GPU again.
+    const choice = state.auto ? 'auto' : state.gpu
+    if (!p) cfg.providers.push({ name: provider, url, managed: m.id, gpu: choice })
     else if (p.managed === m.id) {
       delete p.disabled
-      p.gpu = state.gpu
+      p.gpu = choice
     }
     if (!cfg.bindings.length) cfg.bindings.push({ provider, model: m.name, team: '*', target: '*' })
     registry.save(cfg)
@@ -420,4 +470,4 @@ if (require.main === module && process.argv[2] === '--guard') {
     process.exit(code ?? 1)
   })
 }
-module.exports = { list, start, stop, resume, verify, offloadedLayers }
+module.exports = { list, start, stop, resume, verify, offloadedLayers, gpuDevices }

@@ -91,8 +91,6 @@
         const list = await api(route, body)
         if (!box.isConnected) return
         const pending = list.some(p => p.phase && !['Ready', 'Stopped', 'Failed'].includes(p.phase))
-        const selected = new Set([...box.querySelectorAll('input:checked')].map(input => input.value))
-        const remembered = !!box.querySelector('input')
         const card = p => {
           const active = p.phase && !['Ready', 'Stopped', 'Failed'].includes(p.phase)
           const unavailable = p.offline && !p.installed && !p.loaded
@@ -107,16 +105,12 @@
                   : 'Install & start'
           const info = [(p.size / 1e9).toFixed(1) + ' GB', p.quantization, p.ram + ' GB RAM suggested']
           if (p.installed) info.push('Installed')
-          if (p.loaded) info.push(p.gpuLayers ? 'GPU · ' + p.gpuLayers + ' layers' : 'CPU active')
-          const gpu =
-            p.gpuAvailable && !p.loaded && !unavailable
-              ? '<label><input type="checkbox" style="width:auto" value="' +
-                esc(p.id) +
-                '" ' +
-                ((remembered ? selected.has(p.id) : p.gpu) ? 'checked ' : '') +
-                (pending ? 'disabled' : '') +
-                '> Enable GPU acceleration</label>'
-              : ''
+          // Agora uses a GPU automatically when it finds one.
+          if (p.loaded)
+            info.push(
+              p.gpuLayers ? 'GPU · ' + (p.device ? p.device + ' · ' : '') + p.gpuLayers + ' layers' : 'CPU active'
+            )
+          if (p.loaded && p.note) info.push(p.note)
           return (
             '<div class="row sep"><div class=modelInfo><strong>' +
             esc(p.title) +
@@ -134,7 +128,6 @@
                 '">Model details</a>') +
             '</small>' +
             (p.hostRam + 1 < p.ram ? '<small>Below recommended memory. Try a smaller model.</small>' : '') +
-            gpu +
             '</div><button data-public="' +
             esc(p.id) +
             '" ' +
@@ -163,11 +156,7 @@
             const m = list.find(x => x.id === button.dataset.public)
             button.disabled = true
             if (!m.loaded) box.dataset.refresh = '1'
-            refresh({
-              id: m.id,
-              gpu: !!button.closest('.row').querySelector('input:checked'),
-              op: m.loaded ? 'stop' : 'start'
-            })
+            refresh({ id: m.id, op: m.loaded ? 'stop' : 'start' })
           }
         if (pending)
           setTimeout(() => {

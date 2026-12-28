@@ -599,6 +599,26 @@ test('GPU status requires positive runtime evidence of offloaded layers', () => 
   assert.equal(offloadedLayers('load_tensors: offloaded 0/45 layers to GPU'), 0)
   assert.equal(offloadedLayers('Vulkan0: available'), 0)
 })
+test('Automatic GPU detection counts real GPUs and ignores software renderers', () => {
+  const { gpuDevices, start } = require('../src/models/public-models.cjs')
+  const list = lines => gpuDevices(['Available devices:', ...lines].join('\n'))
+  assert.deepEqual(list(['  Vulkan0: NVIDIA GeForce RTX 4070 (12282 MiB, 11200 MiB free)']), [
+    'NVIDIA GeForce RTX 4070 (12282 MiB, 11200 MiB free)'
+  ])
+  assert.deepEqual(list(['  Metal: Apple M3 Max (49152 MiB, 49151 MiB free)']), [
+    'Apple M3 Max (49152 MiB, 49151 MiB free)'
+  ])
+  // Mesa's lavapipe and Google's SwiftShader are Vulkan drivers that run on the CPU.
+  assert.deepEqual(list(['  Vulkan0: llvmpipe (LLVM 17.0.6, 256 bits) (31999 MiB, 31999 MiB free)']), [])
+  assert.deepEqual(list(['  Vulkan0: SwiftShader Device (Subzero) (1024 MiB, 1024 MiB free)']), [])
+  assert.deepEqual(list([]), [])
+  assert.deepEqual(
+    list(['ggml_vulkan: Found 1 Vulkan devices:', '  CUDA0: NVIDIA RTX A6000 (48669 MiB, 48000 MiB free)']),
+    ['NVIDIA RTX A6000 (48669 MiB, 48000 MiB free)']
+  )
+  // Start accepts automatic, required and disabled GPU use only.
+  assert.throws(() => start('qwen38', 'gpu'), /GPU-enabled/)
+})
 
 test('Sandbox optimizer accepts targets below the research goal', () => {
   const { validatePlan } = require('../src/team/optimizer.cjs')

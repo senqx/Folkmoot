@@ -22,6 +22,7 @@ Notable changes for people who run Agora. Saved sessions keep the voting rule th
 - **Remote session control.** On the primary channel with project control, `/pause`, `/resume` and `/stop` act on the team's running project. `/resume` also continues an interrupted session. `/stop` waits for `approve`, like a project proposal. See [Chat plugins](docs/plugins.md#choose-a-primary-channel).
 - **Complete acceptance checks.** In new sessions the independent check of drafted acceptance tests predicts every expected value of every scenario, not only the last one, so a wrong value anywhere is rechecked before you see the tests. Interrupted sessions recover with their original check.
 - **Cache-friendly reviews.** Ballot prompts start with the shared evidence and end with each voter's focus (`deliberation-v3`), so llama.cpp and other prefix-caching providers read the evidence once per round. The Codex and Claude bridge runs every request in one folder, so Claude through Codex reuses its cached instructions. Token reports show cached input separately.
+- **Local models use the GPU automatically.** Starting a built-in model checks the runtime's devices and uses a real GPU when it finds one. A software renderer such as llvmpipe does not count. Without a GPU, or if the GPU cannot load the model, the model runs on the CPU and Models says why. Linux x64 now gets the verified Vulkan build too. The GPU checkbox is removed. `public start-gpu` still requires a GPU. A host with 48 GB or more gives each local request 32,768 tokens of context. See [GPU acceleration](docs/models.md#gpu-acceleration).
 - **Model responses** larger than 32 MB are refused.
 - **Team setup** asks only about the goal, the first result and the focus. Every team is reached through built-in chat and chat plugins. The chat-or-inbox choice, the model question and the unlinked team contact page are removed. Assign models in Models or Workspace.
 - **Acceptance tests.** Each retry shows the orchestrator its previous draft with every problem found at once. When three attempts fail, the orchestrator asks you to try again or describe a smaller first version, and the session waits instead of stopping.
@@ -65,4 +66,4 @@ Notable changes for people who run Agora. Saved sessions keep the voting rule th
 
 ## 0.1.0
 
-First public release. The implementation review for this release is [archived](https://github.com/senqx/Agora/blob/5f4dbfc9058f380cb44bb38725fe576440816367/docs/archive/implementation-review.md).
+First public release. The implementation review for this release is [archived](https://github.com/senqx/Agora/blob/c08f1a4af7329685e99e4e337c4875c0660f140b/docs/archive/implementation-review.md).
