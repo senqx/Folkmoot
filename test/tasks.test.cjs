@@ -44,7 +44,7 @@ test('Scenarios use only the contract and expand examples into separate cases', 
     ['A1', 'A2', 'A3.1', 'A3.3', 'A3.4', 'A4', 'A5', 'A6', 'A7']
   )
   assert.deepEqual(scenarios.compile(rows[0]).steps, [
-    ['load', 'agora', JSON.stringify(rows[0].given)],
+    ['load', 'thingmote', JSON.stringify(rows[0].given)],
     ['key', 'document', 'ArrowLeft'],
     ['state', 'board.0', [4, 0, 0, 0]],
     ['state', 'score', 4]
@@ -96,12 +96,12 @@ test('Scenarios use only the contract and expand examples into separate cases', 
     /Then board\.0 is \?1\n {2}Then score is \?2$/
   )
   assert.deepEqual(scenarios.expectedValues(rows[0]), [[4, 0, 0, 0], 4])
-  assert.match(scenarios.renderContract(contract), /^window\.agora\.load\(\{board array, score integer/)
+  assert.match(scenarios.renderContract(contract), /^window\.thingmote\.load\(\{board array, score integer/)
 })
 
 test('Triage reads the observed value and compares values under the expected tolerance', () => {
   assert.deepEqual(scenarios.observed('Step 3 · board.0 expected [4,4,0,0] got [8,0,0,0]'), [8, 0, 0, 0])
-  assert.equal(scenarios.observed('Step 1 · Missing window.agora.load() and window.agora.state()'), undefined)
+  assert.equal(scenarios.observed('Step 1 · Missing window.thingmote.load() and window.thingmote.state()'), undefined)
   const near = { id: 'N1', title: 'Speed', then: [{ state: 'rpm', near: 3000, within: 50 }] }
   assert.equal(scenarios.expectedValue(near), 3000)
   assert.ok(scenarios.matches(near, 3040, 3000))
@@ -158,7 +158,7 @@ test('Verification separates binding failures, unstable runs, disputes and weak 
   )
 })
 
-test('Contract steps read window.agora in the browser and report what they observed', async t => {
+test('Contract steps read window.thingmote in the browser and report what they observed', async t => {
   if (!checks.browser()) return t.skip('Install a supported browser')
   const { contract, scenarios: rows } = scenarios.validateSpec(example)
   const cases = [...scenarios.conformance(contract, rows), ...rows.map(s => scenarios.compile(s))]
@@ -188,14 +188,14 @@ test('Contract steps read window.agora in the browser and report what they obser
         {
           name: 'One',
           steps: [
-            ['load', 'agora', '{"board":[]}'],
+            ['load', 'thingmote', '{"board":[]}'],
             ['state', 'score', 1]
           ]
         },
         {
           name: 'Two',
           steps: [
-            ['load', 'agora', '{"board":[]}'],
+            ['load', 'thingmote', '{"board":[]}'],
             ['state', 'score', 2]
           ]
         }
@@ -223,7 +223,7 @@ test('The Ember benchmark scores a version through its published interface', asy
   const reference = path.join(__dirname, 'fixtures', 'ember.html')
   const html = fs.readFileSync(reference, 'utf8')
   // The same page with a theme control that only ever switches to dark.
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'agora-ember-'))
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'thingmote-ember-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const broken = path.join(dir, 'broken.html')
   fs.writeFileSync(broken, html.replace("theme = theme === 'light' ? 'dark' : 'light'", "theme = 'dark'"))

@@ -97,7 +97,7 @@ async function explain(complete, agent, context, active, attempts = []) {
           context
         ],
         144,
-        agent.provider?.startsWith('agora_') ? reasonFormat : undefined
+        agent.provider?.startsWith('thingmote_') ? reasonFormat : undefined
       )
       const reason = parseReason(result)
       if (reason) return { ...reason, attempt }
@@ -142,7 +142,7 @@ function assess(rows, agents) {
   const team = score(cases, outcomes)
   const results = agents.map(a => ({ ...a, ...score(cases, a.answers) }))
   return {
-    agoraAccuracy: team.percent,
+    thingmoteAccuracy: team.percent,
     team,
     results,
     outcomes,
@@ -175,7 +175,7 @@ function create({ inspect, atomic, complete, dir = data }) {
       .digest('hex')
     return { stamp, people, goal: team.purpose, busy, ready }
   }
-  const file = id => path.join(dir, 'Agora-smoke-' + id + '.json')
+  const file = id => path.join(dir, 'Thingmote-smoke-' + id + '.json')
   function read(id) {
     if (active.has(id)) return active.get(id)
     if (!fs.existsSync(file(id))) return null
@@ -337,7 +337,7 @@ function create({ inspect, atomic, complete, dir = data }) {
         report.done++
       }
     }
-    const slots = Math.min(16, Math.max(1, Number(process.env.AGORA_MODEL_SLOTS) || 2))
+    const slots = Math.min(16, Math.max(1, Number(process.env.THINGMOTE_MODEL_SLOTS) || 2))
     const run = distributed
       ? require('../voting/investigation.cjs').investigate({
           agents,

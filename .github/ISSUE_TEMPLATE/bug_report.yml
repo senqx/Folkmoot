@@ -5,11 +5,11 @@ body:
     attributes:
       value: |
         This issue will be public. Use sample data and omit credentials, private URLs, local paths, prompts and journals.
-        For vulnerabilities, [report privately](https://github.com/senqx/Agora/security/advisories/new).
+        For vulnerabilities, [report privately](https://github.com/senqx/Thingmote/security/advisories/new).
   - type: input
     id: revision
     attributes:
-      label: Agora version or commit
+      label: Thingmote version or commit
       description: Use the release tag or the output of git rev-parse --short HEAD if available.
   - type: dropdown
     id: area

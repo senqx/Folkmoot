@@ -50,8 +50,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           chrome="$(command -v google-chrome)" || { echo "google-chrome is not installed on this runner" >&2; exit 1; }
-          echo "AGORA_BROWSER=$chrome" >> "$GITHUB_ENV"
-      - run: node agora.cjs doctor
+          echo "THINGMOTE_BROWSER=$chrome" >> "$GITHUB_ENV"
+      - run: node thingmote.cjs doctor
       - run: git --version
       - run: node -e "if (!require('./src/browser/checks.cjs').browser()) throw Error('Browser unavailable on CI runner')"
       # No install step: the runtime and the suite use built-in Node modules only.
@@ -60,4 +60,4 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           firefox="$(command -v firefox)"
-          AGORA_BROWSER="$firefox" node --test --test-name-pattern="Tideglass verifies both viewport sizes|visible checks verify" test/workflow.test.cjs
+          THINGMOTE_BROWSER="$firefox" node --test --test-name-pattern="Tideglass verifies both viewport sizes|visible checks verify" test/workflow.test.cjs

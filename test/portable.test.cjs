@@ -42,9 +42,9 @@ test('Journal polling waits through browser work and reports the last stage on t
   )
 })
 function fixtureEnv(port) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^AGORA_/i.test(k)))
-  env.AGORA_PORT = String(port)
-  if (process.env.AGORA_BROWSER) env.AGORA_BROWSER = process.env.AGORA_BROWSER
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^THINGMOTE_/i.test(k)))
+  env.THINGMOTE_PORT = String(port)
+  if (process.env.THINGMOTE_BROWSER) env.THINGMOTE_BROWSER = process.env.THINGMOTE_BROWSER
   return env
 }
 async function listen(server) {
@@ -53,7 +53,7 @@ async function listen(server) {
 }
 test('CLI help and the published reference agree on every command and alias', async () => {
   const help = async (...args) =>
-    JSON.parse((await run(process.execPath, ['agora.cjs', ...args], { cwd: repo, windowsHide: true })).stdout)
+    JSON.parse((await run(process.execPath, ['thingmote.cjs', ...args], { cwd: repo, windowsHide: true })).stdout)
   const { commands, version } = await help('--help', '--json')
   assert.equal(version, require('../package.json').version)
   const doc = fs.readFileSync(path.join(repo, 'docs', 'cli.md'), 'utf8').replaceAll('\\|', '|')
@@ -101,7 +101,7 @@ test('The public catalog uses current model IDs', () => {
 
 // A copy of the installation in a fresh folder with a fixture model server, as a user would run it.
 async function portable(t, answer = () => '') {
-  const root = fs.mkdtempSync(path.join(repo, 'agora-test-'))
+  const root = fs.mkdtempSync(path.join(repo, 'thingmote-test-'))
   const calls = []
   const fixture = http.createServer(async (req, res) => {
     if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'alpha' }, { id: 'beta' }] }))
@@ -142,9 +142,9 @@ async function portable(t, answer = () => '') {
   for (const f of [...require('../src/models/registry.cjs').runtime, 'examples'])
     fs.cpSync(path.join(repo, f), path.join(root, f), { recursive: true })
   const node = async (...args) => (await run(process.execPath, args, { cwd: root, env, windowsHide: true })).stdout
-  const cli = (...args) => node('agora.cjs', ...args)
+  const cli = (...args) => node('thingmote.cjs', ...args)
   const serve = async (extra = {}) => {
-    server = spawn(process.execPath, ['agora.cjs', 'serve'], {
+    server = spawn(process.execPath, ['thingmote.cjs', 'serve'], {
       cwd: root,
       env: { ...env, ...extra },
       windowsHide: true,
@@ -179,11 +179,11 @@ test('Team Hub routes require confirmation and reject stale or secondary grants'
   await cli('bind', 'fixture', 'alpha')
   // Leave both adapters off so no external poll runs.
   await serve({
-    AGORA_TELEGRAM_0_TOKEN: 'fixture',
-    AGORA_TELEGRAM_0_CHAT: '42',
-    AGORA_SLACK_0_TOKEN: 'fixture',
-    AGORA_SLACK_0_CHAT: 'D12',
-    AGORA_SLACK_0_USER: 'alex'
+    THINGMOTE_TELEGRAM_0_TOKEN: 'fixture',
+    THINGMOTE_TELEGRAM_0_CHAT: '42',
+    THINGMOTE_SLACK_0_TOKEN: 'fixture',
+    THINGMOTE_SLACK_0_CHAT: 'D12',
+    THINGMOTE_SLACK_0_USER: 'alex'
   })
   await cli('team-new', 'examples/team.seven.json')
   const set = body => post('/teams/0/plugins', body)
@@ -225,12 +225,12 @@ test('A clean installation keeps its workspace separate and refuses unsafe CLI i
     ['tests', '1', '--clean'],
     ['__proto__']
   ]) {
-    await assert.rejects(cli(...args), e => e.code === 2 && !e.stdout && /Agora:/.test(e.stderr))
+    await assert.rejects(cli(...args), e => e.code === 2 && !e.stdout && /Thingmote:/.test(e.stderr))
   }
   await assert.rejects(cli('teams'), /Start this workspace/)
   await assert.rejects(cli('run', '1', '--distributed'), /Invalid run options/)
   await assert.rejects(cli('team-new', 'missing.json', '--draf'), /--draft/)
-  const registry = path.join(root, 'data', 'agora.models.json')
+  const registry = path.join(root, 'data', 'thingmote.models.json')
   const provider = { name: 'fixture', url: 'http://127.0.0.1:1234/v1', managed: 'fixture', disabled: true }
   fs.writeFileSync(registry, JSON.stringify({ providers: [provider], bindings: [] }))
   await cli('add', provider.name, provider.url)
@@ -238,13 +238,13 @@ test('A clean installation keeps its workspace separate and refuses unsafe CLI i
   await serve()
   const other = await fetch(url + '/setup', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', origin: url, 'X-Agora-Instance': 'other' },
+    headers: { 'Content-Type': 'application/json', origin: url, 'X-Thingmote-Instance': 'other' },
     body: JSON.stringify({ action: 'create', name: 'Wrong workspace' })
   })
   assert.equal(other.status, 400)
-  assert.match((await other.json()).error, /Wrong Agora workspace/)
+  assert.match((await other.json()).error, /Wrong Thingmote workspace/)
   assert.deepEqual(await (await fetch(url + '/teams')).json(), [])
-  assert(!fs.existsSync(path.join(root, 'data', 'Agora-teams.json')))
+  assert(!fs.existsSync(path.join(root, 'data', 'Thingmote-teams.json')))
   const seven = JSON.parse(await cli('team-new', 'examples/team.seven.json'))
   assert.equal(seven.status, 'live')
   const roster = await cli('teams')
@@ -330,7 +330,7 @@ test(
     ]
     const details = ['2048 game', '2048 game', '2048 game']
     const answer = ({ system }) =>
-      system.startsWith('You are Agora')
+      system.startsWith('You are Thingmote')
         ? answers.shift()
         : system.startsWith('Review whether')
           ? { feature: details.shift() }
@@ -418,7 +418,7 @@ test(
     assert.equal(saved.chain.head, JSON.parse(await cli('chain', '1')).head)
     const delivery = path.join(root, 'data', 'projects', '1', 'artifacts', '1')
     assert.match(fs.readFileSync(path.join(delivery, 'README.md'), 'utf8'), /Open v1\.html in a modern browser/)
-    const thread = JSON.parse(fs.readFileSync(path.join(root, 'data', 'Agora-chat-0.json'), 'utf8'))[1]
+    const thread = JSON.parse(fs.readFileSync(path.join(root, 'data', 'Thingmote-chat-0.json'), 'utf8'))[1]
     assert.match(thread.at(-1).text, /projects\/1\/artifacts\/1\/.*README\.md/)
     const skilled = calls.filter(c => c.prompt.includes('# Keep merges pure'))
     assert.ok(skilled.length > 0)
@@ -525,47 +525,6 @@ test('Cancelling a question clears pending state and rejects stale replies', asy
   assert.throws(() => queue.answer(1, 'First'))
 })
 
-test('Data from the 0.1 layout moves into data/ once and never overwrites a copy', t => {
-  const { root, load } = installation(t)
-  const { moveLegacyData } = load('layout')
-  fs.mkdirSync(path.join(root, 'projects', '1'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'projects', '1', 'journal.json'), '{"project":1}')
-  fs.writeFileSync(path.join(root, 'Agora-teams.json'), '[]')
-  fs.writeFileSync(path.join(root, 'agora.models.json'), '{}')
-  fs.writeFileSync(path.join(root, 'notes.json'), 'unrelated')
-  // A service from the old layout still holds the workspace.
-  fs.writeFileSync(path.join(root, '.agora-runtime.lock'), JSON.stringify({ pid: process.pid }))
-  assert.throws(moveLegacyData, /Stop the running Agora service/)
-  assert(fs.existsSync(path.join(root, 'Agora-teams.json')))
-  // The old service stopped without removing its lock.
-  fs.writeFileSync(path.join(root, '.agora-runtime.lock'), JSON.stringify({ pid: 2 ** 30 }))
-  moveLegacyData()
-  moveLegacyData()
-  assert.equal(fs.readFileSync(path.join(root, 'data', 'projects', '1', 'journal.json'), 'utf8'), '{"project":1}')
-  assert(fs.existsSync(path.join(root, 'data', 'Agora-teams.json')))
-  assert(fs.existsSync(path.join(root, 'data', 'agora.models.json')))
-  assert(fs.existsSync(path.join(root, 'notes.json')))
-  assert(!fs.existsSync(path.join(root, '.agora-runtime.lock')))
-  fs.writeFileSync(path.join(root, 'Agora-teams.json'), '[]')
-  assert.throws(moveLegacyData, /Both Agora-teams.json and data\/Agora-teams.json exist/)
-  assert(fs.existsSync(path.join(root, 'Agora-teams.json')))
-})
-test('Legacy projects migrate once without overwriting unrelated files', t => {
-  const { root, load } = installation(t)
-  const storage = load('storage')
-  fs.mkdirSync(path.join(root, 'data'))
-  fs.writeFileSync(path.join(root, 'data', 'Agora-projects.json'), '[{"id":1}]')
-  fs.writeFileSync(path.join(root, 'data', 'Agora-project-1.json'), '{"project":1}')
-  fs.mkdirSync(path.join(root, 'data', 'Agora-artifacts', '1', '1'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'data', 'Agora-artifacts', '1', '1', 'v1.html'), 'example')
-  storage.migrate()
-  storage.migrate()
-  assert.equal(JSON.parse(fs.readFileSync(storage.journal(1))).project, 1)
-  assert.equal(fs.readFileSync(storage.artifact(1, 1, 1), 'utf8'), 'example')
-  fs.writeFileSync(path.join(root, 'data', 'Agora-project-1.json'), 'conflict')
-  assert.throws(() => storage.migrate(), /Conflicting/)
-  assert.equal(JSON.parse(fs.readFileSync(storage.journal(1))).project, 1)
-})
 test('Quoted prose is never read as an option', () => {
   const { parse } = require('../src/cli/commands.cjs')
   assert.deepEqual(parse(['answer', '1', '2', '-h']).values, ['1', '2', '-h'])
@@ -638,13 +597,13 @@ test('Sandbox optimizer accepts targets below the research goal', () => {
 test('Offline startup refuses a missing managed model before provisioning', async t => {
   const { load } = installation(t)
   const catalog = load('public-models')
-  const original = process.env.AGORA_OFFLINE
+  const original = process.env.THINGMOTE_OFFLINE
   try {
-    process.env.AGORA_OFFLINE = '1'
+    process.env.THINGMOTE_OFFLINE = '1'
     catalog.start('gemma26')
   } finally {
-    if (original === undefined) delete process.env.AGORA_OFFLINE
-    else process.env.AGORA_OFFLINE = original
+    if (original === undefined) delete process.env.THINGMOTE_OFFLINE
+    else process.env.THINGMOTE_OFFLINE = original
   }
   for (let i = 0; i < 100; i++) {
     const m = catalog.list().find(x => x.id === 'gemma26')

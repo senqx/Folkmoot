@@ -7,20 +7,20 @@
 *.safetensors
 *.key
 *.pem
-*.agora.json
+*.thingmote.json
 
 # Benchmark results and test workspaces
 /runs/
-/agora-test-*/
+/thingmote-test-*/
 
-# Version 0.1 kept workspace data in the installation root. `node agora.cjs` moves it into data/.
+# Version 0.1 kept workspace data in the installation root. `node thingmote.cjs` moves it into data/.
 /projects/
 /library/
-/Agora-artifacts/
-/.agora-models/
-/.agora-runtime.lock
-/Agora-*.json
-/agora.*.json
+/Thingmote-artifacts/
+/.thingmote-models/
+/.thingmote-runtime.lock
+/Thingmote-*.json
+/thingmote.*.json
 /Tideglass-*.html
 
 # Local development and temporary files

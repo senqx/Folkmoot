@@ -8,19 +8,19 @@ const path = require('node:path')
 
 const providers = new Map()
 for (const cli of ['codex', 'claude']) {
-  const ids = process.env['AGORA_' + cli.toUpperCase() + '_MODEL'] || ''
+  const ids = process.env['THINGMOTE_' + cli.toUpperCase() + '_MODEL'] || ''
   for (const id of ids.split(',').map(value => value.trim()).filter(Boolean)) {
     if (providers.has(id)) throw Error('Duplicate model ID: ' + id)
     providers.set(id, cli)
   }
 }
-if (!providers.size) throw Error('Set AGORA_CODEX_MODEL or AGORA_CLAUDE_MODEL before starting the bridge.')
+if (!providers.size) throw Error('Set THINGMOTE_CODEX_MODEL or THINGMOTE_CLAUDE_MODEL before starting the bridge.')
 exports.acceptsSchema = true
 exports.models = () => [...providers.keys()]
 
 // Every request runs in the same empty folder. The CLI names its folder near the start of each
 // request, so a fresh folder per request would stop the provider from reusing its prompt cache.
-const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'agora-cli-'))
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'thingmote-cli-'))
 process.on('exit', () => fs.rmSync(cwd, { recursive: true, force: true }))
 for (const stop of ['SIGINT', 'SIGTERM']) process.once(stop, () => process.exit(0))
 

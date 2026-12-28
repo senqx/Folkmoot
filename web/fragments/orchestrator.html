@@ -549,7 +549,7 @@
       // The last drawn conversation, so a refresh redraws only when a message arrived.
       shown = ''
     const latest = data => data.rows.length + ':' + JSON.stringify(data.rows.at(-1) || null)
-    const readKey = 'agora:notice:' + spaceId + ':'
+    const readKey = 'thingmote:notice:' + spaceId + ':'
     function answerButtons(box, options, question) {
       const group = document.createElement('div')
       group.className = 'answers'
@@ -630,7 +630,7 @@
       const clipped = feed.getBoundingClientRect().top + 14 - node.getBoundingClientRect().top
       if (clipped > 0) feed.scrollTop -= clipped
     }
-    window.agoraUpdate = (r, id, name) => {
+    window.thingmoteUpdate = (r, id, name) => {
       const last = r.events?.at(-1),
         q = r.running && (r.questions?.find(x => x.kind === 'direction') || r.questions?.[0])
       const approved =
@@ -898,7 +898,7 @@
           })
           if (!res.ok)
             throw Error(
-              (await res.json().catch(() => ({}))).error || 'The request failed. Check that Agora is running.'
+              (await res.json().catch(() => ({}))).error || 'The request failed. Check that Thingmote is running.'
             )
           el('Pending')?.removeAttribute('id')
           input.value = ''

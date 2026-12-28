@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
-    Agora · Team Hub
+    Thingmote · Team Hub
   </title>
   <style>
     :root {
@@ -1092,7 +1092,7 @@
       header .brand {
         font-size: 0;
       }
-      header .brand .agora-mark {
+      header .brand .thingmote-mark {
         margin: 0;
       }
       .teamGrid {
@@ -1834,7 +1834,7 @@
     }
   </style>
   <style>
-    .agora-mark {
+    .thingmote-mark {
       display: inline-block;
       position: relative;
       width: 32px;
@@ -1843,7 +1843,7 @@
       flex: none;
       margin-right: 8px;
     }
-    .agora-mark img {
+    .thingmote-mark img {
       position: absolute;
       width: 100%;
       height: 100%;
@@ -1851,7 +1851,7 @@
       left: 0;
       top: 0;
     }
-    .agora-mark.moving img {
+    .thingmote-mark.moving img {
       width: 158%;
       height: 158%;
       left: -29%;
@@ -1873,7 +1873,7 @@
       letter-spacing: -0.75px;
     }
     @media (min-width: 741px) {
-      header .brand .agora-mark {
+      header .brand .thingmote-mark {
         margin-right: 14px;
       }
     }
@@ -2063,7 +2063,7 @@
       header .brand {
         font-size: 0;
       }
-      header .brand .agora-mark {
+      header .brand .thingmote-mark {
         margin: 0;
       }
       header .bar {
@@ -2139,8 +2139,8 @@
   <div hidden id="moveMenu"></div>
   <header>
     <div class="bar">
-      <a aria-label="Agora home" class="brand" href="#hub"
-        ><span class="agora-mark" aria-hidden="true"><img alt="" width="32" height="32" /></span>Agora</a
+      <a aria-label="Thingmote home" class="brand" href="#hub"
+        ><span class="thingmote-mark" aria-hidden="true"><img alt="" width="32" height="32" /></span>Thingmote</a
       ><a id="crumb" href="#hub"
         ><svg
           width="16"
@@ -2157,9 +2157,9 @@
         >Team Hub</a
       >
     </div>
-    <!--AGORA_REVIEW--><button id="theme"></button>
+    <!--THINGMOTE_REVIEW--><button id="theme"></button>
   </header>
-  <!--AGORA_BRAND-->
+  <!--THINGMOTE_BRAND-->
   <dialog id="removeProject" aria-labelledby="projectDeleteTitle">
     <form method="dialog">
       <h2 id="projectDeleteTitle">Delete project?</h2>
@@ -2461,7 +2461,7 @@
       </div>
     </form>
   </dialog>
-  <!--AGORA_SHARED-->
+  <!--THINGMOTE_SHARED-->
   <script>
     function routeFor(net, a, b) {
       if (!a || !b || net.full || pairHas(net.direct, a, b)) return [a, b]
@@ -2513,19 +2513,19 @@
           ) + 'Light'
         : strokeIcon('M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z') + 'Dark'
       try {
-        localStorage.setItem('agora-theme', d ? 'dark' : 'light')
+        localStorage.setItem('thingmote-theme', d ? 'dark' : 'light')
       } catch {}
     }
     {
       let saved = null
       try {
-        saved = localStorage.getItem('agora-theme')
+        saved = localStorage.getItem('thingmote-theme')
       } catch {}
       theme(saved ? saved === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches)
     }
     $('theme').onclick = () => theme(!document.documentElement.classList.contains('dark'))
     async function api(path, payload) {
-      return agoraWait(() => requestHub(path, payload))
+      return thingmoteWait(() => requestHub(path, payload))
     }
     async function requestHub(path, payload) {
       let r = await fetch(
@@ -2761,7 +2761,7 @@
       const live = d.status === 'live',
         url = live ? teamReturn(d.id) : '#team/' + d.id
       $('crumb').hidden = false
-      agoraTitle('Groups', d.name)
+      thingmoteTitle('Groups', d.name)
       html(
         '<div id=topology class=hub><div class=movebar><a class=btn href="' +
           url +
@@ -3086,9 +3086,9 @@
               if (p.missing.length && !p.enabled)
                 return card(
                   'Not set up on this server',
-                  '<p>Agora needs these settings before this channel can be used:</p><ul>' +
+                  '<p>Thingmote needs these settings before this channel can be used:</p><ul>' +
                     p.missing.map(name => '<li><code>' + esc(name) + '</code></li>').join('') +
-                    '</ul><p>Add them to the environment of the Agora service, for example in its --env-file, and restart Agora. docs/plugins.md in the Agora folder explains where to find each value.</p>'
+                    '</ul><p>Add them to the environment of the Thingmote service, for example in its --env-file, and restart Thingmote. docs/plugins.md in the Thingmote folder explains where to find each value.</p>'
                 )
               const mode = !p.enabled
                 ? 'off'
@@ -3308,7 +3308,7 @@
       $('crumb').hidden = false
       const live = d.status === 'live',
         url = live ? teamReturn(d.id) : '#team/' + d.id
-      agoraTitle('Team settings', d.name)
+      thingmoteTitle('Team settings', d.name)
       html(
         '<div class=narrow><div class="row movebar"><a class=btn href="' +
           url +
@@ -3523,7 +3523,7 @@
       const live = lib.status === 'live',
         url = live ? teamReturn(lib.id) : '#team/' + lib.id
       $('crumb').hidden = false
-      agoraTitle('Team library', lib.name)
+      thingmoteTitle('Team library', lib.name)
       const person = v => ({ id: v.agent, pet: v.pet })
       const credit = doc => {
         const first = doc.versions[0] || doc.pending
@@ -3791,7 +3791,7 @@
 
     async function modelPage() {
       $('crumb').hidden = false
-      agoraTitle('Models')
+      thingmoteTitle('Models')
       html('<div class=narrow><h1>Models</h1><p>Checking connected models…</p></div>')
       let providers
       try {
@@ -3916,7 +3916,7 @@
       const [ps, ts] = await Promise.all([api('/projects'), api('/teams')])
       if (location.hash !== '#projects') return
       $('crumb').hidden = false
-      agoraTitle('Projects')
+      thingmoteTitle('Projects')
       const options =
         '<option value="">Assign later</option>' +
         ts
@@ -3982,7 +3982,7 @@
           (p.workflow?.actions.some(a => ['save-activity', 'suspend'].includes(a))
             ? '<a class=hub-link download="project-' +
               p.id +
-              '.agora.json" title="Includes private ballots and project files" href="/activity/' +
+              '.thingmote.json" title="Includes private ballots and project files" href="/activity/' +
               p.id +
               '">Save activity</a>'
             : '') +
@@ -4196,7 +4196,7 @@
     }
     function renderTeam() {
       $('crumb').hidden = false
-      agoraTitle(t.status === 'live' ? 'Orchestrator' : 'Setup', t.name)
+      thingmoteTitle(t.status === 'live' ? 'Orchestrator' : 'Setup', t.name)
       // A launched team is used from its Workspace.
       if (t.status === 'live') return location.replace('/team/' + t.id + '/')
       if (!step)
@@ -4629,7 +4629,7 @@
       step = ''
       picked = 0
       $('error').textContent = ''
-      agoraTitle('Team Hub')
+      thingmoteTitle('Team Hub')
       try {
         if (location.hash === '#models') {
           await modelPage()

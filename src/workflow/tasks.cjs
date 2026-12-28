@@ -37,8 +37,8 @@ const acceptanceRules = [
 ].join('\n')
 const contractRules = [
   'Implement the contract exactly:',
-  '- window.agora.load(object) replaces the whole state with the object, uses defaults for omitted fields and renders it at once.',
-  '- window.agora.state() returns a new plain JSON object that matches the state schema.',
+  '- window.thingmote.load(object) replaces the whole state with the object, uses defaults for omitted fields and renders it at once.',
+  '- window.thingmote.state() returns a new plain JSON object that matches the state schema.',
   '- Handle the contract keys as keydown events on document. Give controls and display elements exactly the listed selectors.',
   '- Apply every action to the state synchronously. Animation may follow, but state() and the display already show the result.',
   '- Random and time-based behavior follows the load fields that control it.'

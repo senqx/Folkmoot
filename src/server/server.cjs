@@ -1,5 +1,5 @@
 'use strict'
-// Service entry point, started by `node agora.cjs serve`.
+// Service entry point, started by `node thingmote.cjs serve`.
 const http = require('node:http')
 const pages = require('./pages.cjs')
 const { reject } = require('./web.cjs')
@@ -13,7 +13,7 @@ const service = http.createServer()
 service.on('error', err => {
   console.error(
     err.code === 'EADDRINUSE'
-      ? 'Port ' + port + ' is in use. Check http://' + host + '/ or choose another AGORA_PORT.'
+      ? 'Port ' + port + ' is in use. Check http://' + host + '/ or choose another THINGMOTE_PORT.'
       : err.message
   )
   process.exitCode = 1
@@ -26,9 +26,9 @@ service.listen(port, '127.0.0.1', () => {
     service.on('request', (req, res) => {
       route(req, res).catch(e => reject(res, e))
     })
-    console.log('Agora Team Hub at http://' + host + '/')
+    console.log('Thingmote Team Hub at http://' + host + '/')
   } catch (error) {
-    console.error('Agora startup failed:', error.message)
+    console.error('Thingmote startup failed:', error.message)
     service.close()
     process.exit(1)
   }

@@ -16,7 +16,7 @@ This exercises the voting code with synthetic replies, checking 512 request dige
 
 ## Run with a local model
 
-Start a loopback llama.cpp server with an OpenAI-compatible chat endpoint, structured output, thinking disabled and one slot. You can use Agora's managed GPU server from [Models](../../docs/models.md). Check the actual model ID at /v1/models and the numeric port. For authentication, set AGORA_REVIEW_TOKEN in the runner environment only. Never put credentials on the command line.
+Start a loopback llama.cpp server with an OpenAI-compatible chat endpoint, structured output, thinking disabled and one slot. You can use Thingmote's managed GPU server from [Models](../../docs/models.md). Check the actual model ID at /v1/models and the numeric port. For authentication, set THINGMOTE_REVIEW_TOKEN in the runner environment only. Never put credentials on the command line.
 
 ```sh
 node benchmarks/review/run.cjs gemma26 MODEL_ID 11927
@@ -29,7 +29,7 @@ Results stay under ignored runs/review/LABEL. Run one writer per label. Rerun th
 
 After all three runs, `node benchmarks/review/scores.cjs best` selects the highest team score, then fewer false approvals, higher solo score and lower request time.
 
-The standalone runner does not create Agora projects or Telegram events. For a development trial use Ember separately.
+The standalone runner does not create Thingmote projects or Telegram events. For a development trial use Ember separately.
 
 ## Monitor in Workspace
 
@@ -38,16 +38,16 @@ Use the same label for the dashboard and runner. Supported labels are `gemma26`,
 On Linux and macOS, start the dashboard in one terminal.
 
 ```sh
-AGORA_REVIEW_LABEL=gemma26 node agora.cjs serve
+THINGMOTE_REVIEW_LABEL=gemma26 node thingmote.cjs serve
 ```
 
 In PowerShell, run these commands instead.
 
 ```powershell
-$env:AGORA_REVIEW_LABEL = 'gemma26'
-node agora.cjs serve
+$env:THINGMOTE_REVIEW_LABEL = 'gemma26'
+node thingmote.cjs serve
 ```
 
 Open **Review monitor** from Team Hub or Workspace, or go to [Review Workspace](http://127.0.0.1:4317/review). Start the benchmark separately with that label. The read-only view refreshes every two seconds. In flight means a model request is outstanding, including provider-side queue time. A missing heartbeat expires after 12 seconds. Returned indicates a response was recorded, which can include a retry. Individual votes, reasons, and the answer key appear only when both arms of a case have closed. Select earlier cases to inspect the results and use **Follow latest** to return. The 15 reviewers and solo baseline are separate from dashboard teams.
 
-For a custom dataset set AGORA_REVIEW_DIR to an absolute directory containing blind.json, key.json and a subdirectory named for the label. An optional AGORA_REVIEW_LOG can point to the supervisor event log for pause messages. Keep logs and score files outside public web folders. Omit AGORA_REVIEW_LABEL to disable the monitor.
+For a custom dataset set THINGMOTE_REVIEW_DIR to an absolute directory containing blind.json, key.json and a subdirectory named for the label. An optional THINGMOTE_REVIEW_LOG can point to the supervisor event log for pause messages. Keep logs and score files outside public web folders. Omit THINGMOTE_REVIEW_LABEL to disable the monitor.

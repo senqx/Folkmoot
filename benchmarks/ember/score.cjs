@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const { createHash } = require('node:crypto')
 const checks = require('../../src/browser/checks.cjs')
 const empty = [0, 0, 0, 0]
-const load = (board, extra = {}) => ['load', 'agora', JSON.stringify({ board, score: 0, spawn: false, ...extra })]
+const load = (board, extra = {}) => ['load', 'thingmote', JSON.stringify({ board, score: 0, spawn: false, ...extra })]
 const pair = [empty, [0, 8, 8, 0], empty, empty],
   column = [empty, [0, 8, 0, 0], [0, 8, 0, 0], empty]
 const direction = (name, board, key, path) => ({

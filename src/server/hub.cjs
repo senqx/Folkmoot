@@ -28,14 +28,13 @@ const checks = require('../browser/checks.cjs')
 // Loaded on use so that a test can replace the development worker.
 const worker = () => require('../workflow/tasks.cjs')
 function createHub({ host, instance, pages }) {
-  storage.migrate()
-  const indexFile = pathLib.join(data, 'Agora-teams.json'),
-    legacy = pathLib.join(data, 'Agora-state.json')
+  storage.prepare()
+  const indexFile = pathLib.join(data, 'Thingmote-teams.json')
   const engines = new Map(),
     teams = storage.readJson(indexFile, [])
   const control = id => ({ id: 'orchestrator', role: 'Orchestrator', team: id })
   const { atomic, renameLocal } = storage
-  const settingsFile = pathLib.join(data, 'Agora-preferences.json')
+  const settingsFile = pathLib.join(data, 'Thingmote-preferences.json')
   let teamLimit = storage.readJson(settingsFile, { teamLimit: 5 }).teamLimit
   function preferences(c) {
     if (c) {
@@ -63,20 +62,7 @@ function createHub({ host, instance, pages }) {
   function storeTeams() {
     atomic(indexFile, teams)
   }
-  if (!fs.existsSync(indexFile) && fs.existsSync(legacy)) {
-    teams.push({
-      id: 1,
-      name: 'My first team',
-      purpose: 'Existing Agora simulation',
-      channel: 'chat',
-      status: 'live',
-      legacy: true,
-      version: 1,
-      orchestrator: control(1)
-    })
-    storeTeams()
-  }
-  const teamFile = t => (t.legacy ? legacy : pathLib.join(data, 'Agora-team-' + t.id + '.json'))
+  const teamFile = t => pathLib.join(data, 'Thingmote-team-' + t.id + '.json')
   function bootstrap(t) {
     let file = teamFile(t)
     if (!fs.existsSync(file) && fs.existsSync(file + '.deleting')) renameLocal(file + '.deleting', file)
@@ -464,7 +450,7 @@ function createHub({ host, instance, pages }) {
     return teamCommand(c, await proposeRoster(t))
   }
   const benchDir = tideglass,
-    benchFile = pathLib.join(data, 'Agora-benchmark.json')
+    benchFile = pathLib.join(data, 'Thingmote-benchmark.json')
   let bench = storage.readJson(benchFile, null)
   if (bench?.status === 'running') {
     bench.status = 'interrupted'
@@ -530,7 +516,7 @@ function createHub({ host, instance, pages }) {
         update()
         // A run that failed before its team existed has nothing to file or import.
         if (report.team === undefined) return
-        atomic(pathLib.join(data, 'Agora-run-' + report.team + '.json'), report)
+        atomic(pathLib.join(data, 'Thingmote-run-' + report.team + '.json'), report)
         importRun(report)
       })
       .catch(e => {
@@ -541,7 +527,7 @@ function createHub({ host, instance, pages }) {
     return report
   }
   async function forwardChannel(req) {
-    const token = process.env.AGORA_BRIDGE_TOKEN
+    const token = process.env.THINGMOTE_BRIDGE_TOKEN
     const digest = text => crypto.createHash('sha256').update(String(text)).digest()
     requireThat(
       !req.headers.origin &&
@@ -550,7 +536,7 @@ function createHub({ host, instance, pages }) {
       'Bridge disabled or unauthorized'
     )
     const c = await readBody(req)
-    const channels = JSON.parse(process.env.AGORA_BRIDGE_BINDINGS || '[]')
+    const channels = JSON.parse(process.env.THINGMOTE_BRIDGE_BINDINGS || '[]')
     const endpoint = channels.find(x => x.provider === c.provider && x.address === c.address && x.team === c.team)
     requireThat(
       ['email', 'teams', 'slack', 'telegram'].includes(c.provider) &&
@@ -587,7 +573,7 @@ function createHub({ host, instance, pages }) {
     })
     atomic(projectFile, projects)
   }
-  for (const file of fs.readdirSync(data).filter(f => /^Agora-run-\d+\.json$/.test(f)))
+  for (const file of fs.readdirSync(data).filter(f => /^Thingmote-run-\d+\.json$/.test(f)))
     importRun(storage.readJson(pathLib.join(data, file)))
   function deleteProject(p, c, next) {
     requireThat(
@@ -1254,7 +1240,7 @@ function createHub({ host, instance, pages }) {
             '## Acceptance criteria',
             p.criteria,
             '## Verification',
-            'From the Agora directory run `node agora.cjs check ' +
+            'From the Thingmote directory run `node thingmote.cjs check ' +
               p.id +
               ' ' +
               session.id +
@@ -1265,7 +1251,11 @@ function createHub({ host, instance, pages }) {
           ].join('\n\n') + '\n'
         )
         const text =
-          'Ready for inspection in ' + folder + ' relative to Agora. ' + launch + ' See README.md in the same folder.'
+          'Ready for inspection in ' +
+          folder +
+          ' relative to Thingmote. ' +
+          launch +
+          ' See README.md in the same folder.'
         await postToProject({ role: 'assistant', text, receipt: session.id + '-ready' })
         emit('Ready for inspection', text)
       })

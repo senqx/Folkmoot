@@ -18,11 +18,11 @@ module.exports = [
       'node_modules/',
       'data/',
       'runs/',
-      'agora-test-*/',
+      'thingmote-test-*/',
       // Data left by version 0.1 until the first command moves it.
       'projects/',
       'library/',
-      '.agora-models/',
+      '.thingmote-models/',
       // Fixtures that are compared and patched as text.
       'benchmarks/tideglass/fixtures/',
       'Tideglass-*.html'

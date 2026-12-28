@@ -552,7 +552,7 @@ function createEngine(file, meta, latestRun, hub) {
       requireThat(db.revision === c.revision, 'Policy changed. Reload the panel before searching.')
       validatePlan(c.config)
       const current = { status: 'running', config: c.config, revision: db.revision, examined: 0, started: now() }
-      const job = new Worker(workerFile, { workerData: { agoraSearch: true, base: db.s, config: c.config } })
+      const job = new Worker(workerFile, { workerData: { thingmoteSearch: true, base: db.s, config: c.config } })
       db.optimizer = current
       runner = job
       function receive(data) {
@@ -814,8 +814,8 @@ function createEngine(file, meta, latestRun, hub) {
           200,
           'text/html'
         )
-      if (req.method === 'GET' && req.url === '/Agora.html') return send(sizing, 200, 'text/html')
-      if (req.method === 'GET' && (req.url === '/lab' || req.url === '/Agora-Team.html'))
+      if (req.method === 'GET' && req.url === '/Thingmote.html') return send(sizing, 200, 'text/html')
+      if (req.method === 'GET' && (req.url === '/lab' || req.url === '/Thingmote-Team.html'))
         return send(lab, 200, 'text/html')
       if (req.method === 'GET' && req.url === '/guidance')
         return send(

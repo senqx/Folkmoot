@@ -4,11 +4,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
 test('Review monitor reports requests, expires stale activity and hides results until both arms close', async t => {
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'agora-review-'))
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'thingmote-review-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
-  process.env.AGORA_REVIEW_LABEL = 'gemma26'
-  process.env.AGORA_REVIEW_DIR = dir
-  delete process.env.AGORA_REVIEW_LOG
+  process.env.THINGMOTE_REVIEW_LABEL = 'gemma26'
+  process.env.THINGMOTE_REVIEW_DIR = dir
+  delete process.env.THINGMOTE_REVIEW_LOG
   const out = path.join(dir, 'gemma26')
   fs.mkdirSync(out)
   const put = (name, data) => fs.writeFileSync(path.join(dir, name), JSON.stringify(data))
@@ -51,7 +51,7 @@ test('Portable installations include the review monitor', () => {
 })
 test('Monitor failure does not cancel inference and a failed call clears its heartbeat', async t => {
   const track = require('../benchmarks/review/track.cjs')
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'agora-heartbeat-'))
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'thingmote-heartbeat-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const file = path.join(dir, 'live.json')
   assert.equal(await track(path.join(dir, 'missing', 'live.json'), {}, () => 42), 42)

@@ -85,11 +85,11 @@ const groups = {
     suspend: ['PROJECT', 'Save an interruption point and release the running session.'],
     recover: ['PROJECT', 'Verify and resume an interruption with the current team.'],
     export: [
-      'PROJECT FILE.agora.json [EVENT|latest]',
+      'PROJECT FILE.thingmote.json [EVENT|latest]',
       'Save private activity, including ballots. Choose a saved event or latest for the last verified step. Existing files are protected.'
     ],
     import: [
-      'FILE.agora.json [--team NAME]',
+      'FILE.thingmote.json [--team NAME]',
       'Preview a trusted file. Add --team NAME to restore a separate team and project, then use recover.'
     ]
   },
@@ -130,21 +130,21 @@ function catalog() {
 function help(command, json = false) {
   const op = canonical(command)
   const items = catalog()
-  if (op && !commands[op]) invalid('Unknown command "' + line(op) + '". Run node agora.cjs help.')
+  if (op && !commands[op]) invalid('Unknown command "' + line(op) + '". Run node thingmote.cjs help.')
   const version = require('../../package.json').version
   if (json)
     return console.log(JSON.stringify({ version, commands: op ? items.filter(c => c.name === op) : items }, null, 2))
   if (op) {
     const item = items.find(x => x.name === op)
-    console.log('Usage: node agora.cjs ' + item.usage + '\n\n' + item.description)
+    console.log('Usage: node thingmote.cjs ' + item.usage + '\n\n' + item.description)
     if (item.aliases.length) console.log('Also available as ' + item.aliases.join(', ') + '.')
     if (item.json) console.log('Append --json for structured output.')
     return
   }
   console.log(
-    'Agora ' +
+    'Thingmote ' +
       version +
-      ' · local agent workspace\nUsage: node agora.cjs COMMAND [ARGS]\n\nStart with doctor, then serve. Open another terminal in the same installation.'
+      ' · local agent workspace\nUsage: node thingmote.cjs COMMAND [ARGS]\n\nStart with doctor, then serve. Open another terminal in the same installation.'
   )
   let section
   for (const item of items) {
@@ -163,7 +163,7 @@ function validate(op, values) {
   const [syntax] = commands[op]
   const fields = syntax ? syntax.split(' ') : []
   const min = syntax.split('[')[0].trim().split(' ').filter(Boolean).length
-  const fail = () => invalid('Invalid ' + op + ' options. Use node agora.cjs ' + usage(op))
+  const fail = () => invalid('Invalid ' + op + ' options. Use node thingmote.cjs ' + usage(op))
   if (values.length < min || values.length > fields.length) fail()
   for (const [i, value] of values.entries()) {
     const key = fields[i]?.replace(/[[\]]/g, '')
@@ -203,7 +203,7 @@ function parse(argv) {
   if (!name || ['help', '-h', '--help'].includes(name)) {
     const json = values.at(-1) === '--json'
     if (json) values.pop()
-    if (values.length > 1) invalid('Use node agora.cjs help [COMMAND] [--json].')
+    if (values.length > 1) invalid('Use node thingmote.cjs help [COMMAND] [--json].')
     return help(values[0], json)
   }
   if (['-V', '--version'].includes(name)) return console.log(require('../../package.json').version)
