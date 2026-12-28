@@ -8362,6 +8362,8 @@
               '</td><td>' +
               r.input +
               '</td><td>' +
+              (r.cached ?? 0) +
+              '</td><td>' +
               r.output +
               '</td><td>' +
               r.total +
@@ -8373,7 +8375,7 @@
       const table = (name, group) =>
         '<table><thead><tr><th>' +
         name +
-        '</th><th>Calls</th><th>Input</th><th>Output</th><th>Total</th><th>Unavailable</th></tr></thead><tbody>' +
+        '</th><th>Calls</th><th>Input</th><th>Cached input</th><th>Output</th><th>Total</th><th>Unavailable</th></tr></thead><tbody>' +
         rows(group) +
         '</tbody></table>'
       return (

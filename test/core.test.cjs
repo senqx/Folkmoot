@@ -677,6 +677,49 @@ test('A channel answers its open question with an option number or your own word
   assert.deepEqual(replies, ['What is happening?', 'Is the build done?'])
   assert.deepEqual(answers, ['2', 'Use the system setting'])
 })
+test('The primary channel pauses, resumes and stops the running project, and stop waits for approval', async () => {
+  const { create } = require('../src/chat/plugins.cjs')
+  const sent = [],
+    inbox = [],
+    calls = []
+  const hub = create({
+    active: () => true,
+    atomic: () => {},
+    env: {},
+    providers: [
+      {
+        id: 'fixture',
+        fields: [],
+        directions: true,
+        send: async (c, text) => sent.push(text),
+        read: async () => inbox.slice()
+      }
+    ],
+    reply: async () => 'OK',
+    control: (team, action) =>
+      action === 'stop'
+        ? { text: 'Stop Alpha?', decide: op => (calls.push('stop ' + op), op === 'apply' ? 'Alpha · Stopped' : 'Kept') }
+        : (calls.push(action), 'Alpha · ' + action),
+    file: require('node:path').join(__dirname, 'absent-control-' + Date.now() + '.json')
+  })
+  const send = async text => {
+    inbox.push({ id: String(inbox.length + 1), time: Date.now() + 100, text: 'Agora 0: ' + text })
+    await hub.tick()
+    await hub.tick()
+    return sent.at(-1)
+  }
+  hub.choose(0, { id: 'fixture', operator: 'owner', previous: '', confirm: true })
+  hub.set(0, { id: 'fixture', enabled: true, inbound: true, directions: true })
+  // Answering questions alone does not allow session control.
+  assert.match(await send('/pause'), /⚠️ Project control is off/)
+  hub.set(0, { id: 'fixture', enabled: true, inbound: true, directions: true, control: true })
+  assert.match(await send('/pause'), /Alpha · pause$/)
+  assert.match(await send('/resume'), /Alpha · resume$/)
+  assert.match(await send('/stop'), /📝 Project decision · Team 0 · Stop Alpha\?\n\nReply approve or reject\.$/)
+  assert.deepEqual(calls, ['pause', 'resume'])
+  assert.match(await send('approve'), /Alpha · Stopped$/)
+  assert.deepEqual(calls, ['pause', 'resume', 'stop apply'])
+})
 test('A long team question arrives in full across parts and can be answered from the channel', async () => {
   const { create } = require('../src/chat/plugins.cjs')
   const sent = [],

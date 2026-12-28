@@ -981,6 +981,7 @@ function createHub({ host, instance, pages }) {
       // recovery read these fields, so each session records them.
       workflowPolicy: 'tasks-v1',
       repairPolicy: 'investigate-v1',
+      acceptancePolicy: 'all-values-v1',
       reviewPolicy: 'independent-v1',
       votingProtocol: voting.protocol,
       votingPolicy: 'consensus',
@@ -1495,6 +1496,32 @@ function createHub({ host, instance, pages }) {
     active: id => teams.some(t => t.id === id && t.status === 'live') && engines.has(id),
     atomic,
     questions: id => projects.filter(p => p.team === id).flatMap(p => liveRuns.get(p.id)?.questions?.() || []),
+    // Session control from the primary chat channel. It acts on the team's running project, or on its
+    // interrupted one, which resume continues. Stop returns a proposal that waits for approval.
+    control(id, action) {
+      const interrupted = x => journal(x.id)?.status === 'Interrupted' && journal(x.id)?.recovery
+      const p =
+        projects.find(x => x.team === id && liveRuns.has(x.id)) ||
+        projects.find(x => x.team === id && x.status === 'Active' && interrupted(x))
+      if (!p) return 'No running or interrupted project for this team.'
+      const session = journal(p.id).sessions.at(-1).id
+      if (action === 'stop')
+        return {
+          text: 'Stop ' + p.name + '? The session ends. Its versions and history stay.',
+          decide: op => {
+            if (op !== 'apply') return p.name + ' · Not stopped'
+            projectRuntime({ op: 'stop', project: p.id, session })
+            return p.name + ' · Stopped'
+          }
+        }
+      if (action === 'pause' && !liveRuns.has(p.id)) return p.name + ' is interrupted. Use /resume to continue it.'
+      if (action === 'resume' && !liveRuns.has(p.id)) {
+        projectRuntime({ op: 'recover', registry: true, project: p.id, session })
+        return p.name + ' · Continuing the interrupted session'
+      }
+      projectRuntime({ op: action, project: p.id, session })
+      return p.name + ' · ' + (action === 'pause' ? 'Paused' : 'Resumed')
+    },
     async reply(id, text, control, followup) {
       const selected = !followup && control && /^project (\d+):\s*(.+)$/is.exec(text)
       const project = followup

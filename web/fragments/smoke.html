@@ -91,7 +91,6 @@
         const list = await api(route, body)
         if (!box.isConnected) return
         const pending = list.some(p => p.phase && !['Ready', 'Stopped', 'Failed'].includes(p.phase))
-        const expand = box.querySelector('details')?.open
         const selected = new Set([...box.querySelectorAll('input:checked')].map(input => input.value))
         const remembered = !!box.querySelector('input')
         const card = p => {
@@ -148,22 +147,11 @@
         }
         const installed = list.filter(p => p.installed || p.loaded)
         const suggested = list.filter(p => !p.installed && !p.loaded)
-        const featured = suggested.filter(p => !p.optional)
-        const other = suggested.filter(p => p.optional)
         box.innerHTML =
           (installed.length ? '<h2>Installed locally</h2>' + installed.map(card).join('') : '') +
           (suggested.length
             ? '<h2>Suggested models</h2><small>Role suggestions are starting points. Check performance with your team.</small>' +
-              featured.map(card).join('')
-            : '') +
-          (other.length
-            ? '<details ' +
-              (expand ? 'open' : '') +
-              '><summary>More models for testing (' +
-              other.length +
-              ')</summary>' +
-              other.map(card).join('') +
-              '</details>'
+              suggested.map(card).join('')
             : '') +
           '<small>' +
           (list[0]?.offline

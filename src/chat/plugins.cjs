@@ -363,6 +363,7 @@ function create({
   overview = team => 'Team ' + team,
   reply,
   questions = () => [],
+  control = () => 'Session control is unavailable.',
   atomic,
   env = process.env,
   providers = builtins,
@@ -634,7 +635,14 @@ function create({
         chatting.add(s)
         return 'Your messages now go to the Orchestrator. Use /menu to leave chat.'
       }
-      return 'Use /status, /projects or /teams to browse. Nothing is sent to the Orchestrator until you use /chat.'
+      // Pause and resume act at once. Stop waits for approve, like a project proposal.
+      const session = /^\/(pause|resume|stop)$/i.exec(text)
+      if (session) {
+        if (!s.control) return '⚠️ Project control is off.'
+        const result = control(team, session[1].toLowerCase())
+        return typeof result === 'string' ? result : propose(s, result)
+      }
+      return 'Use /status, /projects or /teams to browse. Nothing is sent to the Orchestrator until you use /chat. /pause, /resume and /stop control the running project.'
     }
     if (!policy.primary(db, s)) return readOnly
     // approve or reject acts on the open proposal, unless a team question waits for that word.
@@ -670,6 +678,10 @@ function create({
       return null
     }
     if (!s.control || !alive()) return '⚠️ Project control is off.'
+    return propose(s, result)
+  }
+  // A proposal waits for approve or reject in this conversation. Buttons carry its code.
+  function propose(s, result) {
     const code = require('node:crypto').randomBytes(6).toString('hex')
     const preview = result.text + '\n\nReply approve or reject.'
     if (preview.length > 3300) return '⚠️ Proposal too long to preview safely. Review it in Agora.'
