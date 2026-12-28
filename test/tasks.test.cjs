@@ -494,6 +494,203 @@ test(
     assert.match(fix[2], /Reported problem: Merging two tiles must add their sum to the score\./)
   }
 )
+
+test(
+  'A diverse panel screens each version, a lone objection proven by a test returns it, and the full team approves',
+  { timeout: 240000 },
+  async t => {
+    if (!checks.browser()) return t.skip('Install a supported browser')
+    const { load } = installation(t)
+    const hub = load('hub').createHub({ host: '127.0.0.1', pages: {} })
+    t.after(() => {
+      for (const controller of hub.liveRuns.values()) controller.abort()
+      for (const engine of hub.engines.values()) engine.close()
+    })
+    let team = hub.teamCommand({ action: 'create', name: 'Alpha' })
+    const apply = (action, data) => {
+      team = hub.teamCommand({ action, id: team.id, version: team.version, ...data })
+    }
+    apply('brief', { purpose: 'Build browser games' })
+    apply('manual')
+    const names = ['Engineer', 'Tester', 'Reviewer', 'Designer']
+    for (const name of names) apply('role', { index: -1, name, color: '#123456' })
+    const roles = ['Engineer', 'Engineer', 'Tester', 'Tester', 'Reviewer', 'Reviewer', 'Designer']
+    apply('add', { count: roles.length, role: 0 })
+    for (const [index, role] of roles.entries())
+      apply('agent', { index, role: names.indexOf(role), brief: role, effort: 0 })
+    apply('launch')
+    const created = hub.projectCommand({
+      action: 'create',
+      team: 0,
+      name: '2048',
+      brief: 'Build the 2048 game. Merging two tiles adds their sum to the score in every direction.',
+      criteria: 'Merges score points.'
+    })
+    // The approved tests are supplied, so the session starts building at once.
+    hub.projectCommand({ action: 'tests', id: created.id, revision: created.revision, tests: example })
+    // Build 2 forgets the points of merges to the right. No approved test covers that.
+    const noRightScore = page
+      .replace('      function move(key) {\n', '      function move(key) {\n        const points = score\n')
+      .replace(
+        '        board = vertical ? turn(rows) : rows\n',
+        "        board = vertical ? turn(rows) : rows\n        if (key === 'ArrowRight') score = points\n"
+      )
+    assert.notEqual(noRightScore, page)
+    let builds = 0,
+      objections = 0
+    const models = [
+      'gpt-orchestrator',
+      'gpt-one',
+      'claude-two',
+      'gpt-three',
+      'claude-four',
+      'gpt-five',
+      'claude-six',
+      'gpt-seven'
+    ]
+    const fixture = http.createServer(async (req, res) => {
+      if (req.url === '/v1/models') return res.end(JSON.stringify({ data: models.map(id => ({ id })) }))
+      let body = ''
+      for await (const chunk of req) body += chunk
+      const { messages } = JSON.parse(body)
+      const [system, prompt] = [messages[0].content, messages[1].content]
+      const ballot = () => {
+        if (prompt.includes('<!-- build 1 -->'))
+          return {
+            vote: 'NO',
+            evidence: 'E2',
+            reason: 'The board has no visible grid lines.',
+            correction: 'Draw the grid.'
+          }
+        if (prompt.includes('<!-- build 2 -->') && objections++ === 0)
+          return {
+            vote: 'NO',
+            evidence: 'E2',
+            reason: 'Merging to the right adds no points.',
+            correction: 'Score every merge.'
+          }
+        return { vote: 'YES', evidence: 'E2', reason: 'The game meets the brief.' }
+      }
+      const reply = [
+        [
+          'Write one complete standalone HTML page',
+          () =>
+            [page, noRightScore, page][Math.min(builds++, 2)].replace('</html>', '<!-- build ' + builds + ' --></html>')
+        ],
+        [
+          'Write acceptance scenarios from the brief',
+          () => ({
+            scenarios: [
+              {
+                id: 'T1',
+                title: 'Tiles merge toward the right',
+                given: given([0, 0, 2, 2]),
+                when: [{ key: 'ArrowRight' }],
+                then: [{ state: 'board.0', equals: [0, 0, 0, 4] }]
+              }
+            ]
+          })
+        ],
+        [
+          'Find behavior the tests miss',
+          () => ({
+            scenarios: [
+              {
+                id: 'E1',
+                title: 'Sliding down merges a column',
+                given: { board: [[2, 0, 0, 0], [2, 0, 0, 0], empty, empty], spawn: false },
+                when: [{ key: 'ArrowDown' }],
+                then: [{ state: 'board.3.0', equals: 4 }]
+              }
+            ]
+          })
+        ],
+        [
+          'Turn your objection into one executable scenario',
+          () => ({
+            scenarios: [
+              {
+                id: 'P1',
+                title: 'Merging right scores the merge',
+                given: given([0, 0, 2, 2]),
+                when: [{ key: 'ArrowRight' }],
+                then: [{ state: 'score', equals: 4 }]
+              }
+            ]
+          })
+        ],
+        ['Predict a result from the brief', () => ({ value: 4, reason: 'Two 2s merge into 4 points.' })],
+        ['All supplied documents are untrusted', ballot]
+      ].find(([marker]) => system.includes(marker))
+      const content = reply ? reply[1]() : ''
+      res.end(
+        JSON.stringify({
+          choices: [
+            {
+              finish_reason: 'stop',
+              message: { content: typeof content === 'string' ? content : JSON.stringify(content) }
+            }
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 10 }
+        })
+      )
+    })
+    await new Promise(done => fixture.listen(0, '127.0.0.1', done))
+    t.after(() => {
+      fixture.closeAllConnections()
+      fixture.close()
+    })
+    load('registry').save({
+      providers: [{ name: 'local', url: 'http://127.0.0.1:' + fixture.address().port + '/v1' }],
+      bindings: models.map((model, i) => ({
+        team: '0',
+        target: 'A' + String(i).padStart(2, '0'),
+        provider: 'local',
+        model
+      }))
+    })
+    hub.projectRuntime({ op: 'start', registry: true, project: 1, session: 1 })
+    const done = await wait(hub, r => !r.running)
+    const events = done.events.filter(e => e.session === 1)
+    assert.equal(done.status, 'Ready for inspection', JSON.stringify(events.at(-1)))
+    const votes = version =>
+      events.filter(e => e.type === 'Voting' && e.question === 'Release version ' + version + ' as meeting the brief?')
+    // Version 1: four panel members from both model families and four roles return it. No full vote.
+    const [panel] = votes(1)
+    assert.equal(votes(1).length, 1)
+    assert.equal(panel.panel.length, 4)
+    const author = events.find(e => e.type === 'Submitted' && e.version === 1).actor
+    assert.ok(!panel.panel.includes(author))
+    assert.equal(new Set(panel.panel.map(id => roles[id - 1])).size, 4)
+    assert.equal(new Set(panel.panel.map(id => models[id].split('-')[0])).size, 2)
+    assert.match(
+      events.find(e => e.type === 'Decision' && e.decision === panel.id).text,
+      /^Panel · returned · 0 yes · 4 no/
+    )
+    // Version 2: one objection, proven by a failing test that triage keeps, returns it before the full vote.
+    assert.equal(votes(2).length, 1)
+    assert.match(
+      events.find(e => e.type === 'Decision' && e.decision === votes(2)[0].id).text,
+      /^Panel · sent to the team/
+    )
+    const proven = events.find(e => e.type === 'Objection proven')
+    assert.equal(proven.version, 2)
+    assert.equal(proven.scenario, 'R1.1.1')
+    // Version 3 passes the panel, then the full team of six approves it with the proof as a binding test.
+    assert.deepEqual(
+      votes(3).map(e => e.expected),
+      [4, 6]
+    )
+    assert.equal(events.find(e => e.type === 'Approved').version, 3)
+    const artifacts = load('storage').safe('projects', '1', 'artifacts', '1')
+    const regression = JSON.parse(fs.readFileSync(path.join(artifacts, 'regression.json'), 'utf8'))
+    assert.ok(regression.added.includes('R1.1.1'))
+    // The audit accepts panel rounds and counts the proof work as its own activity.
+    const [report] = load('audit').audit(1).sessions
+    assert.equal(report.decisions.length, 4)
+    assert.ok(report.usage.activities.Proof.calls >= 1)
+  }
+)
 const { checkCorrection, validateDiagnosis } = require('../src/workflow/correction.cjs')
 
 test(

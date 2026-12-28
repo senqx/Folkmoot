@@ -2,7 +2,7 @@
 
 [Workflow](workflow.md) · [Formats](formats.md#ballots) · [Decisions and recovery](decisions-and-recovery.md) · [Core decisions](core-decisions.md#voting)
 
-Eligible agents review each decision privately. The author of a version does not vote on it. With seven agents, five of six peers can approve or return a submission. A 3–3 or 4–2 split triggers anonymous review. No author approval is inferred. The orchestrator does not vote. This page is the reference for the default `consensus` policy, recorded in new sessions as `consensus-v8`.
+Eligible agents review each decision privately. The author of a version does not vote on it. With seven agents, five of six peers can approve or return a submission. A 3–3 or 4–2 split triggers anonymous review. No author approval is inferred. The orchestrator does not vote. In a larger team a [review panel](#review-panel) screens each version first. This page is the reference for the default `consensus` policy, recorded in new sessions as `consensus-v8`.
 
 ## Evidence
 
@@ -41,6 +41,12 @@ Mandatory checks apply throughout. A failed required check or a proven NO blocks
 | 11 YES, 4 UNCERTAIN | Discussion | Orchestrator proposal if fewer than 12 say YES again |
 | 15 NO | Declined | Return to owner |
 | 14 YES, 1 proven NO | Discussion | Returned for revision if the proof still stands |
+
+## Review panel
+
+Each session records its review policy. Under `panel-v1`, the default for new sessions, a team with more than four voters screens each version first. Four voters from different model families and roles give one private ballot each. The panel rotates with every version. Two or more NO votes return the version without a team vote. Otherwise every agent except the author votes under the rule above, so the panel never approves on its own. Its decision reads, for example, `Panel · returned · 0 yes · 4 no · 0 abstained`.
+
+A NO that did not stop a version can still be proven. This covers a lone NO in the panel and any NO in a full vote that approved. Agora asks that reviewer for one scenario that shows the problem and runs it three times in the browser. If it fails and [triage](workflow.md#task-workflow) keeps it, the version is returned and the scenario becomes a binding test. Sessions recorded as `independent-v1` keep the full vote alone.
 
 ## Why this rule
 

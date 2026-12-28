@@ -29,7 +29,7 @@ If a model request fails or a ballot is still malformed after its retry, check f
 
 ## Review policy
 
-Every session uses the `consensus` policy, recorded as `consensus-v8`. Every agent except the author reviews the same version privately. At least 80% YES approves and at least 80% NO returns the version for revision. A split or a proven NO triggers one anonymous exchange and a final private ballot. A lone unproven NO does not. [Voting](voting.md) describes the rule and the earlier versions that saved sessions keep. Recovery and audit use the policy each session recorded.
+Every session uses the `consensus` policy, recorded as `consensus-v8`. In a team with more than four voters, a [review panel](voting.md#review-panel) screens each version first. Every agent except the author then reviews the same version privately. At least 80% YES approves and at least 80% NO returns the version for revision. A split or a proven NO triggers one anonymous exchange and a final private ballot. A lone unproven NO does not. [Voting](voting.md) describes the rule and the earlier versions that saved sessions keep. Recovery and audit use the policy each session recorded.
 
 The session report in **Team activity** and `audit PROJECT` shows development calls, reported input, output and total tokens by model and activity. Calls without reported totals are counted under missing usage. Cached input and reasoning already included in provider totals are counted once.
 

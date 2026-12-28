@@ -208,10 +208,17 @@ function audit(id) {
     }
     // Scope questions may be followed by a sentence clarifying boundaries.
     assert(typeof e.question === 'string' && /\S\?(?:\s|$)/.test(e.question), 'Decision missing a question')
-    const eligible = new Set(roster)
     const reviewed = sessionsById.get(e.session)
+    // A panel round records its members. They come from the roster and never include the author.
+    if (e.panel)
+      assert(
+        e.panel.every(id => roster.has(id) && id !== e.maker),
+        'Invalid review panel'
+      )
+    const eligible = new Set(e.panel || roster)
     // Authors do not vote on their own work. Retired sessions recorded this as authorPolicy.
-    if (reviewed?.reviewPolicy === 'independent-v1' || reviewed?.authorPolicy === 'single-v1') eligible.delete(e.maker)
+    if (['independent-v1', 'panel-v1'].includes(reviewed?.reviewPolicy) || reviewed?.authorPolicy === 'single-v1')
+      eligible.delete(e.maker)
     assert(eligible.size > 0)
     assert.equal(e.expected, eligible.size)
     assert.equal(e.protocol, sessionsById.get(e.session)?.votingProtocol, 'Protocol mismatch')
@@ -232,6 +239,7 @@ function audit(id) {
       tests: e.tests,
       submission: e.submission,
       eligible,
+      screen: !!e.panel,
       phase: 'initial',
       initial: new Map(),
       discussion: new Set()
@@ -307,7 +315,8 @@ function audit(id) {
             !q.voters.size,
           'Invalid single round'
         )
-        assert.equal(voting.reviewReason(q.policy, [...q.initial.values()], q), null, 'Required review skipped')
+        if (!q.screen)
+          assert.equal(voting.reviewReason(q.policy, [...q.initial.values()], q), null, 'Required review skipped')
         q.voters = new Map(q.initial)
         q.phase = 'single'
       }
@@ -350,6 +359,9 @@ function audit(id) {
         if (e.challenge || (voting.policyOf(q.disputePolicy).symmetric && q.comparison.blocked)) {
           assert(!e.resolution && !q.dispute)
           expected = false
+        } else if (q.screen) {
+          assert(e.screen && e.singleRound && !e.resolution, 'Panel rounds have one ballot each')
+          expected = e.ballots.filter(b => voting.isRejection(b, q.disputePolicy)).length < 2
         } else if (q.resolutionOf || (q.policy === 'consensus' && !rule.disputed))
           expected = rule.ratified && !q.comparison.blocked
         else if (q.dispute || (q.disputePolicy && rule.disputed)) {

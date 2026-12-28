@@ -194,7 +194,7 @@ Each session records the tokens providers report for every model call, including
 }
 ```
 
-Task sessions use the activities `Acceptance tests`, `Implementation`, `Hidden tests`, `Exploratory QA`, `Triage`, `Voting` and `Discussion`. `missing` counts calls whose provider reported no usage.
+Task sessions use the activities `Acceptance tests`, `Implementation`, `Hidden tests`, `Exploratory QA`, `Proof`, `Triage`, `Voting` and `Discussion`. `Proof` covers the scenarios reviewers write to prove an objection. `missing` counts calls whose provider reported no usage.
 
 ## Formats described elsewhere
 

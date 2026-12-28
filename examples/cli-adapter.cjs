@@ -40,9 +40,14 @@ exports.chat = async ({ model, messages, response_format, max_tokens }, signal) 
   if (!cli) throw Error('Unknown model')
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'agora-cli-'))
   try {
+    // Codex adds about 5,000 tokens of coding-agent instructions to every request. Agora's system
+    // message carries the instructions that matter, so one line replaces them.
+    const instructions = path.join(cwd, 'instructions.md')
+    await fs.writeFile(instructions, 'Answer as the assistant in the chat transcript you receive. Follow its system message.\n')
     const args = cli === 'codex'
       ? ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only',
-        '-c', 'features.shell_tool=false', '-c', 'model_reasoning_effort="low"', '--model', model, '-']
+        '-c', 'features.shell_tool=false', '-c', 'model_reasoning_effort="low"',
+        '-c', 'model_instructions_file=' + JSON.stringify(instructions), '--model', model, '-']
       : ['-p', '--output-format', 'json', '--no-session-persistence', '--tools', '', '--effort', 'low', '--model', model]
     // The CLI accepts text only, so the schema travels in the prompt. Ballot prompts
     // describe each choice but not every field name.

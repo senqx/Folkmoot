@@ -496,9 +496,11 @@ async function chat({
         recent: latest?.events
           .filter(e => ['Objective', 'Assigned', 'Submitted', 'Approved', 'Decision'].includes(e.type))
           .slice(-5)
-          .map(e =>
-            e.type === 'Decision' ? [e.question, e.yes ? 'Accepted' : 'Rejected'] : [e.type, e.text?.slice(0, 180)]
-          ),
+          .map(e => {
+            if (e.type !== 'Decision') return [e.type, e.text?.slice(0, 180)]
+            // A panel decision only screens a version for the full vote, so its label says what happened.
+            return [e.question, e.screen ? e.text : e.yes ? 'Accepted' : 'Rejected']
+          }),
         activeSimulation: summary.active || null
       }
       const step = await plan(model, context, rows, text, a, allowed)
@@ -514,7 +516,7 @@ async function chat({
         const active = busy(),
           focus = active || p,
           log = focus ? journal(focus.id) : null
-        const lastDecision = log?.events.findLast(e => e.type === 'Decision')
+        const lastDecision = log?.events.findLast(e => e.type === 'Decision' && !e.screen)
         answer =
           '**Team ' +
           team.name +

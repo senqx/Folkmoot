@@ -676,7 +676,8 @@ async function deliberate({
   proposalId,
   retryReview,
   independent = false,
-  executable = false
+  executable = false,
+  screen = false
 }) {
   const verified = verifiesClaims(disputePolicy)
   const observation = policyOf(disputePolicy).assisted ? executionCard(check, tests) : null
@@ -690,6 +691,7 @@ async function deliberate({
     question,
     expected: voters.length,
     maker: maker.id,
+    ...(screen ? { panel: voters.map(a => a.id) } : {}),
     ...(resolutionOf ? { resolutionOf, proposalId } : {}),
     proposal,
     protocol,
@@ -818,6 +820,41 @@ async function deliberate({
   }
   const initial = await phase('initial')
   if (initial.includes(null)) return incomplete()
+  // A panel screens a submission for the team. Two or more objections return it. Anything else
+  // goes to the full vote, so the panel never approves on its own.
+  if (screen) {
+    const comments = initial
+      .filter(b => isRejection(b, disputePolicy))
+      .map(b => ({ from: b.actor, to: maker.id, text: message(b) }))
+    const accepted = comments.length < 2
+    const comparison = compare(initial, initial, check, protocol, disputePolicy)
+    const { yes, no, abstained } = tally(initial)
+    event(
+      'Decision',
+      'Panel · ' +
+        (accepted ? 'sent to the team' : 'returned') +
+        ' · ' +
+        yes +
+        ' yes · ' +
+        no +
+        ' no · ' +
+        abstained +
+        ' abstained',
+      {
+        ...base,
+        screen: true,
+        singleRound: true,
+        yes: accepted,
+        ballots: initial,
+        maker: maker.id,
+        comments,
+        notes: [],
+        comparison,
+        protocol
+      }
+    )
+    return { id: q.id, accepted, comments, notes: [], comparison }
+  }
   const review = reviewReason(policy, initial, { check, tests, resolutionOf, disputePolicy, executable })
   let ballots = initial
   if (review) {

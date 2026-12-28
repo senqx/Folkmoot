@@ -176,7 +176,7 @@ node agora.cjs models
 AGORA_MODEL_SLOTS=2 node agora.cjs serve
 ```
 
-Use Models to override individual roles. Each request launches a fresh CLI process and sends the transcript to that provider. The model list reflects configuration. Test actual access before starting a team. Output budgets and schemas are prompt instructions. A full project can make hundreds of calls even at low reasoning effort.
+Use Models to override individual roles. Each request launches a fresh CLI process and sends the transcript to that provider. The bridge replaces the Codex CLI's built-in coding-agent instructions with one line, because Agora's own system message carries the instructions that matter. That saves about 5,000 input tokens per request. The model list reflects configuration. Test actual access before starting a team. Output budgets and schemas are prompt instructions. A full project can make hundreds of calls even at low reasoning effort.
 
 ## Provider and adapter contract
 

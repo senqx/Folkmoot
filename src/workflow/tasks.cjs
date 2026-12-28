@@ -150,6 +150,8 @@ async function tasks({
 
   // Older checkpoints must replay the same requests and events as their original session.
   const guardedRepairs = session.repairPolicy === 'investigate-v1'
+  // From panel-v1 a small panel screens each version, and a reviewer can prove an objection with a test.
+  const panelReview = session.reviewPolicy === 'panel-v1'
   const orchestrator = { id: 0, role: 'Orchestrator' }
   const seat = id => session.assignments.find(s => s.actor === id)
   const familyOf = agent => family(seat(agent.id).model)
@@ -472,14 +474,14 @@ async function tasks({
       .filter(b => b.scenario)
       .map(b => b.scenario.id + ' · ' + b.scenario.title)
       .join('\n')
-  // New scenarios from a tester, without repeats of binding ones. Ids are assigned here so
-  // they stay unique across sessions.
-  function newScenarios(value, max, prefix) {
+  // New scenarios from a tester, without repeats of binding ones. Ids are assigned here from base
+  // so they stay unique across sessions.
+  function newScenarios(value, max, base) {
     const known = new Set(binding.map(b => JSON.stringify(b.case.steps)))
     const rows = scenarios
       .validateScenarios(value?.scenarios, spec.contract)
       .filter(s => !known.has(JSON.stringify(scenarios.compile(s).steps)))
-      .map((s, i) => ({ ...s, id: prefix + session.id + '.' + (i + 1) }))
+      .map((s, i) => ({ ...s, id: base + '.' + (i + 1) }))
     if (!rows.length || rows.length > max) throw Error('Write 1 to ' + max + ' scenarios that the list does not cover.')
     if (rows.some(s => s.then.length !== 1)) throw Error('Give each scenario exactly one expectation in then.')
     checks.consistent([...binding.map(b => b.case), ...rows.map(s => scenarios.compile(s))])
@@ -509,7 +511,7 @@ async function tasks({
         '\n\nWrite 2 to 4 scenarios for required behavior that the list does not cover, such as edge cases. Give each exactly one expectation in then. Return {"scenarios":[...]}.' +
         guidanceFor(tester),
       2500,
-      value => newScenarios(value, 4, 'H')
+      value => newScenarios(value, 4, 'H' + session.id)
     )
     close(t, rows ? 'Done' : 'Returned')
     if (!rows) {
@@ -539,7 +541,7 @@ async function tasks({
         '\n\nWrite 1 scenario for important required behavior that the list does not cover. Give it exactly one expectation in then. Return {"scenarios":[...]}.' +
         guidanceFor(explorer),
       1200,
-      value => newScenarios(value, 1, 'X')
+      value => newScenarios(value, 1, 'X' + session.id)
     )
     if (!rows) {
       event('Invalid tests', 'A' + explorer.id + ' wrote no valid exploratory test. Review continues without it.', {
@@ -635,9 +637,10 @@ async function tasks({
     '\n  Observed: ' +
     (row.passes ? 'passed ' + row.passes + ' of ' + runs + ' runs. ' : '') +
     (row.failures[0] || 'No diagnostic')
-  async function verify(html, version) {
-    const cases = [...binding, ...pending].map(item => item.case)
-    event('Testing', 'Running ' + cases.length + ' scenarios three times on v' + version, { actor: 0, version })
+  async function verify(html, version, items = [...binding, ...pending]) {
+    const cases = items.map(item => item.case)
+    const count = cases.length === 1 ? '1 scenario' : cases.length + ' scenarios'
+    event('Testing', 'Running ' + count + ' three times on v' + version, { actor: 0, version })
     try {
       return await checks.verifyTests({
         suite: JSON.stringify(cases),
@@ -835,12 +838,13 @@ async function tasks({
     return (await decide('\nThe user answered: ' + answer, ['keep', 'drop'])) || 'drop'
   }
 
-  async function review(html, version, developer) {
-    ticket.status = 'Review'
+  // One vote on a version. A panel vote only screens the version for the full team.
+  async function vote(html, version, developer, voters, screen = false) {
     const blind = binding.filter(b => b.author).length
     const proposal = { summary: 'Version ' + version, context: goal, files: [], fullSource: true }
     const decision = await voting.deliberate({
-      actors,
+      actors: voters,
+      screen,
       policy: session.votingPolicy,
       disputePolicy: session.disputePolicy,
       executable: true,
@@ -884,6 +888,94 @@ async function tasks({
         sourceDecision: decision.id
       })
     return decision
+  }
+  // Four agents from different model families and roles screen each version. The panel
+  // rotates with the version, so every agent reviews during a session.
+  const panelSize = 4
+  function panelFor(version, developer) {
+    const eligible = actors.filter(a => a !== developer)
+    const shift = (version * panelSize) % eligible.length
+    const queue = [...eligible.slice(shift), ...eligible.slice(0, shift)]
+    const panel = []
+    const fresh = (a, key) => !panel.some(p => key(p) === key(a))
+    const role = a => a.role
+    for (const fits of [
+      a => fresh(a, familyOf) && fresh(a, role),
+      a => fresh(a, role),
+      a => fresh(a, familyOf),
+      () => true
+    ])
+      for (const a of queue) if (panel.length < panelSize && !panel.includes(a) && fits(a)) panel.push(a)
+    return panel
+  }
+  // A reviewer can prove an objection with one scenario that Agora runs on the version. A failing
+  // scenario that triage keeps blocks the version and becomes a binding test.
+  let proofs = 0
+  async function prove(html, version, developer, comments) {
+    const problems = []
+    for (const c of comments) {
+      const reviewer = actors.find(a => a.id === c.from)
+      event('Preparing', 'Writing a test for an objection to v' + version, { actor: reviewer.id, stage: 'Proof' })
+      const rows = await askJson(
+        reviewer,
+        'Proof',
+        system(reviewer, 'Turn your objection into one executable scenario. Return only JSON.'),
+        goal +
+          '\n\n' +
+          scenarios.guide +
+          '\n\nContract: ' +
+          JSON.stringify(spec.contract) +
+          '\n\nAlready covered:\n' +
+          covered() +
+          '\n\nYour objection to v' +
+          version +
+          ': ' +
+          voting.anonymous(c.text) +
+          '\n\nWrite 1 scenario that fails on v' +
+          version +
+          ' if the objection is right. Give it exactly one expectation in then. Return {"scenarios":[...]}.',
+        1200,
+        value => newScenarios(value, 1, 'R' + session.id + '.' + (proofs + 1))
+      )
+      if (!rows) continue
+      proofs++
+      const item = scenarioCase(rows[0], { author: reviewer })
+      const proof = await verify(html, version, [item])
+      const row = proof.cases[0]
+      const failed = row.passes === 0
+      const kept = failed && (await triage(item, row, developer))
+      const data = { actor: reviewer.id, scenario: item.scenario.id, version }
+      if (!kept) {
+        event(
+          'Objection not proven',
+          item.scenario.id +
+            (failed
+              ? ' was dropped in triage.'
+              : ' passed ' + row.passes + ' of ' + proof.repetitions + ' runs on v' + version + '.'),
+          data
+        )
+        continue
+      }
+      binding.push(item)
+      problems.push('Proven objection: ' + describe(item, row, proof.repetitions))
+      event('Objection proven', item.scenario.id + ' fails on v' + version + ' and becomes a binding test.', data)
+    }
+    return problems
+  }
+  // The panel returns a version with two or more objections. Otherwise the full team votes as
+  // before. An objection the vote did not uphold can still stop the version once it is proven.
+  async function review(html, version, developer) {
+    ticket.status = 'Review'
+    if (panelReview && actors.length - 1 > panelSize) {
+      const screen = await vote(html, version, developer, panelFor(version, developer), true)
+      if (!screen.accepted) return screen
+      const proven = await prove(html, version, developer, screen.comments)
+      if (proven.length) return { ...screen, accepted: false, proven }
+    }
+    const decision = await vote(html, version, developer, actors)
+    if (!panelReview || !decision.accepted) return decision
+    const proven = await prove(html, version, developer, decision.comments)
+    return proven.length ? { ...decision, accepted: false, proven } : decision
   }
   // Approval freezes every binding scenario as the regression suite of this project.
   function release(html, version, developer) {
@@ -1010,6 +1102,7 @@ async function tasks({
         if (decision.accepted) return release(html, version, developer)
         declined = true
         problems = [
+          ...(decision.proven || []),
           ...decision.comments.map(c => 'Reviewer: ' + voting.anonymous(c.text)),
           ...(decision.resolution?.action === 'revise' ? ['Resolution: ' + decision.resolution.reason] : [])
         ]
