@@ -25,6 +25,7 @@ function completionStream(onToken) {
     content = '',
     finish,
     usage,
+    timings,
     ended = false
   function read(line) {
     if (!line.startsWith('data:')) return
@@ -42,6 +43,7 @@ function completionStream(onToken) {
     if (typeof delta?.content === 'string') content += delta.content
     if (choice?.finish_reason) finish = choice.finish_reason
     if (event.usage) usage = event.usage
+    if (event.timings) timings = event.timings
   }
   return {
     feed(chunk) {
@@ -52,7 +54,12 @@ function completionStream(onToken) {
     result() {
       if (buffer) read(buffer)
       if (!finish || !ended) throw Error('Incomplete streaming model response.')
-      return { choices: [{ finish_reason: finish, message: { content } }], usage }
+      // llama.cpp reports the prompt tokens it reused from its cache in timings.
+      const cached = usage && !usage.prompt_tokens_details && timings?.cache_n
+      return {
+        choices: [{ finish_reason: finish, message: { content } }],
+        usage: cached ? { ...usage, prompt_tokens_details: { cached_tokens: cached } } : usage
+      }
     }
   }
 }

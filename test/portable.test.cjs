@@ -88,16 +88,12 @@ test('Dispute counts separate independent evidence, ratified proposals, user dir
   assert.equal(decisions.at(-1).source, 'pending')
   assert.equal(decisions[2].id, 3)
 })
-test('The optional public catalog uses current model IDs', () => {
+test('The public catalog uses current model IDs', () => {
   const catalog = require('../src/models/public-models.cjs')
   const models = catalog.list()
   assert.deepEqual(
     models.map(m => m.id),
-    ['qwen38', 'gemma26', 'gemma31', 'r1qa7', 'r1qa32']
-  )
-  assert.deepEqual(
-    models.filter(m => m.optional).map(m => m.id),
-    ['r1qa7', 'r1qa32']
+    ['qwen38', 'gemma26', 'gemma31']
   )
   assert(models.every(m => m.title && m.role && m.description && m.ram >= 16 && m.size > 0))
   assert.throws(() => catalog.start('qwen08'), /Unknown public model/)
@@ -300,7 +296,7 @@ test(
     if (!require('../src/browser/checks.cjs').browser()) return t.skip('Install a supported browser')
     const scenarios = require('../src/workflow/scenarios.cjs')
     const spec = JSON.parse(fs.readFileSync(path.join(repo, 'examples', 'tests.2048.json'), 'utf8'))
-    const expected = scenarios.validateSpec(spec).scenarios.map(s => scenarios.expectedValue(s))
+    const expected = scenarios.validateSpec(spec).scenarios.flatMap(s => scenarios.expectedValues(s))
     const page = fs.readFileSync(path.join(__dirname, 'fixtures', '2048.html'), 'utf8')
     const hidden = {
       id: 'T1',
@@ -602,6 +598,26 @@ test('GPU status requires positive runtime evidence of offloaded layers', () => 
   assert.equal(offloadedLayers('load_tensors: offloaded 23/45 layers to GPU'), 23)
   assert.equal(offloadedLayers('load_tensors: offloaded 0/45 layers to GPU'), 0)
   assert.equal(offloadedLayers('Vulkan0: available'), 0)
+})
+test('Automatic GPU detection counts real GPUs and ignores software renderers', () => {
+  const { gpuDevices, start } = require('../src/models/public-models.cjs')
+  const list = lines => gpuDevices(['Available devices:', ...lines].join('\n'))
+  assert.deepEqual(list(['  Vulkan0: NVIDIA GeForce RTX 4070 (12282 MiB, 11200 MiB free)']), [
+    'NVIDIA GeForce RTX 4070 (12282 MiB, 11200 MiB free)'
+  ])
+  assert.deepEqual(list(['  Metal: Apple M3 Max (49152 MiB, 49151 MiB free)']), [
+    'Apple M3 Max (49152 MiB, 49151 MiB free)'
+  ])
+  // Mesa's lavapipe and Google's SwiftShader are Vulkan drivers that run on the CPU.
+  assert.deepEqual(list(['  Vulkan0: llvmpipe (LLVM 17.0.6, 256 bits) (31999 MiB, 31999 MiB free)']), [])
+  assert.deepEqual(list(['  Vulkan0: SwiftShader Device (Subzero) (1024 MiB, 1024 MiB free)']), [])
+  assert.deepEqual(list([]), [])
+  assert.deepEqual(
+    list(['ggml_vulkan: Found 1 Vulkan devices:', '  CUDA0: NVIDIA RTX A6000 (48669 MiB, 48000 MiB free)']),
+    ['NVIDIA RTX A6000 (48669 MiB, 48000 MiB free)']
+  )
+  // Start accepts automatic, required and disabled GPU use only.
+  assert.throws(() => start('qwen38', 'gpu'), /GPU-enabled/)
 })
 
 test('Sandbox optimizer accepts targets below the research goal', () => {

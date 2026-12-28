@@ -4,7 +4,11 @@
 const { createHash } = require('node:crypto')
 const disputes = require('./disputes.cjs')
 const prompts = require('./prompts.cjs')
-const protocol = 'deliberation-v2'
+// deliberation-v3 puts the shared evidence before each voter's focus, so a provider can reuse its cached
+// prompt across voters. Sessions keep the version they started with, so a replay sends the same prompts.
+const protocol = 'deliberation-v3'
+// Versions that differ only in prompt order. They classify, count and audit ballots alike.
+const protocols = ['deliberation-v2', protocol]
 
 // Every session records the rule it started with. Audit and recovery replay each
 // session under that rule, so a rule never changes once sessions have used it.
@@ -381,7 +385,7 @@ function compare(first, last, check, version = protocol, disputePolicy, challeng
   const rawYes = rows => rows.filter(b => b.originalVote === 'YES').length
   const original = new Map(first.map(b => [b.actor, b.originalVote]))
   const raw =
-    version === protocol && first.every(b => b.originalVote)
+    protocols.includes(version) && first.every(b => b.originalVote)
       ? {
           initialYes: rawYes(first),
           finalYes: rawYes(last),
@@ -675,6 +679,7 @@ async function deliberate({
   resolutionOf,
   proposalId,
   retryReview,
+  version = protocol,
   independent = false,
   executable = false,
   screen = false
@@ -694,7 +699,7 @@ async function deliberate({
     ...(screen ? { panel: voters.map(a => a.id) } : {}),
     ...(resolutionOf ? { resolutionOf, proposalId } : {}),
     proposal,
-    protocol,
+    protocol: version,
     cards,
     check,
     tests,
@@ -736,17 +741,9 @@ async function deliberate({
         : discussion
           ? '\nClaim to investigate: ' + claim
           : prompts.peerContext(rule) + digest([...new Set([...claims, ...responses])])
+      const ask = context + '\nQuestion: ' + question + '\nUse an evidence ID from ' + ids.join(', ') + '.'
       const prompt =
-        'Focus: ' +
-        focus +
-        '\n' +
-        source +
-        context +
-        '\nQuestion: ' +
-        question +
-        '\nUse an evidence ID from ' +
-        ids.join(', ') +
-        '.'
+        version === 'deliberation-v2' ? 'Focus: ' + focus + '\n' + source + ask : source + '\nFocus: ' + focus + ask
       if (first) event('Considering', question, { ...base, actor: a.id })
       let error = ''
       for (let attempt = 1; attempt <= 2; attempt++) {
@@ -827,7 +824,7 @@ async function deliberate({
       .filter(b => isRejection(b, disputePolicy))
       .map(b => ({ from: b.actor, to: maker.id, text: message(b) }))
     const accepted = comments.length < 2
-    const comparison = compare(initial, initial, check, protocol, disputePolicy)
+    const comparison = compare(initial, initial, check, version, disputePolicy)
     const { yes, no, abstained } = tally(initial)
     event(
       'Decision',
@@ -850,7 +847,7 @@ async function deliberate({
         comments,
         notes: [],
         comparison,
-        protocol
+        protocol: version
       }
     )
     return { id: q.id, accepted, comments, notes: [], comparison }
@@ -874,7 +871,7 @@ async function deliberate({
     ballots = await phase('final', claims, responses)
     if (ballots.includes(null)) return incomplete()
   }
-  const comparison = compare(initial, ballots, check, protocol, disputePolicy)
+  const comparison = compare(initial, ballots, check, version, disputePolicy)
   const { blocked } = comparison
   let accepted = comparison.accepted,
     resolution
@@ -904,6 +901,7 @@ async function deliberate({
         const result = await deliberate({
           actors,
           policy,
+          version,
           disputePolicy,
           executable,
           goal,
@@ -961,7 +959,7 @@ async function deliberate({
     comments,
     notes,
     comparison,
-    protocol,
+    protocol: version,
     resolution,
     resolutionOf
   })
@@ -978,6 +976,7 @@ module.exports = {
   ballotRule,
   isRejection,
   protocol,
+  protocols,
   deliberate,
   reviewReason,
   parse,

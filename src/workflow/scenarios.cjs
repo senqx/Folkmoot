@@ -326,21 +326,24 @@ function observed(error) {
     return undefined
   }
 }
-// The value the last expectation of a scenario requires.
-function expectedValue(s) {
-  const expect = s.then.at(-1)
-  return expect.unchanged ? valueAt(s.given, expect.state) : 'near' in expect ? expect.near : expect.equals
+// The value each expectation of a scenario requires, in order.
+function expectedValues(s) {
+  return s.then.map(expect =>
+    expect.unchanged ? valueAt(s.given, expect.state) : 'near' in expect ? expect.near : expect.equals
+  )
 }
-// Do two values agree under the last expectation of a scenario? near allows its tolerance.
-function matches(s, a, b) {
-  const expect = s.then.at(-1)
+// Do two values agree under one expectation? near allows its tolerance.
+function agrees(expect, a, b) {
   if ('near' in expect) return typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= expect.within
   return same(a, b)
 }
+// The value the last expectation of a scenario requires, and whether two values agree under it.
+const expectedValue = s => expectedValues(s).at(-1)
+const matches = (s, a, b) => agrees(s.then.at(-1), a, b)
 
 const show = value => JSON.stringify(value)
-// Plain text for people and prompts. With hide, the last expected value becomes "?".
-function render(s, hide = false) {
+// Plain text for people and prompts. blank(i) can replace the value of expectation i with a placeholder.
+function render(s, blank = () => null) {
   const lines = [s.id + ' · ' + s.title]
   if (s.given !== undefined)
     lines.push(
@@ -366,7 +369,7 @@ function render(s, hide = false) {
       : 'near' in expect
         ? show(expect.near) + ' ±' + expect.within
         : show(expect.equals)
-    lines.push('  Then ' + kind + subject + ' is ' + (hide && i === s.then.length - 1 ? '?' : value))
+    lines.push('  Then ' + kind + subject + ' is ' + (blank(i) ?? value))
   }
   return lines.join('\n')
 }
@@ -418,5 +421,7 @@ module.exports = {
   renderContract,
   observed,
   expectedValue,
+  expectedValues,
+  agrees,
   matches
 }

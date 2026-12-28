@@ -117,7 +117,7 @@ Every reply is checked before it is used. JSON may be wrapped in a Markdown fenc
 | Who | Reply |
 | --- | --- |
 | Orchestrator, acceptance draft | `{"contract":{…},"scenarios":[…]}` with 6 to 16 scenarios. Three attempts. |
-| Acceptance check | `{"values":[…]}`, one predicted value for the last expectation of each scenario, in order. |
+| Acceptance check | `{"values":[…]}`, one predicted value for every expectation. The scenarios show each expected value as a numbered blank, `?1`, `?2` and so on, and the values follow that order. |
 | Developer | One complete HTML document with inline CSS and JavaScript and no external resources. Nothing before or after it. Two attempts per build. |
 | Tester, hidden scenarios | `{"scenarios":[…]}` with 1 to 4 scenarios, each with exactly one expectation. |
 | Reviewer, exploratory scenario | `{"scenarios":[…]}` with exactly one scenario and one expectation. |
@@ -188,13 +188,13 @@ Each session records the tokens providers report for every model call, including
 
 ```json
 {
-  "calls": 42, "input": 310000, "output": 21000, "total": 331000, "missing": 0,
-  "models": { "gpt-6.3-astra": { "calls": 12, "input": 90000, "output": 6000, "total": 96000, "missing": 0 } },
-  "activities": { "Implementation": { "calls": 2, "input": 18000, "output": 9000, "total": 27000, "missing": 0 } }
+  "calls": 42, "input": 310000, "cached": 240000, "output": 21000, "total": 331000, "missing": 0,
+  "models": { "gpt-6.3-astra": { "calls": 12, "input": 90000, "cached": 70000, "output": 6000, "total": 96000, "missing": 0 } },
+  "activities": { "Implementation": { "calls": 2, "input": 18000, "cached": 9000, "output": 9000, "total": 27000, "missing": 0 } }
 }
 ```
 
-Task sessions use the activities `Acceptance tests`, `Implementation`, `Hidden tests`, `Exploratory QA`, `Proof`, `Triage`, `Voting` and `Discussion`. `Proof` covers the scenarios reviewers write to prove an objection. `missing` counts calls whose provider reported no usage.
+Task sessions use the activities `Acceptance tests`, `Implementation`, `Hidden tests`, `Exploratory QA`, `Proof`, `Triage`, `Voting` and `Discussion`. `Proof` covers the scenarios reviewers write to prove an objection. `cached` is the part of `input` that the provider read from its prompt cache, which costs less. Reviewers receive the same evidence first and their own focus after it, so most of a ballot's input can come from the cache. `missing` counts calls whose provider reported no usage.
 
 ## Formats described elsewhere
 

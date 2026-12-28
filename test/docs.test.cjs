@@ -5,7 +5,7 @@ const test = require('node:test')
 const fs = require('node:fs')
 const path = require('node:path')
 const { repo } = require('./helpers.cjs')
-const ignored = new Set(['.git', 'node_modules', 'data', 'runs', 'Orbit-benchmark-results'])
+const ignored = new Set(['.git', 'node_modules', 'data', 'runs'])
 function markdownFiles(folder) {
   return fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(folder, entry.name)

@@ -85,7 +85,17 @@ test('Scenarios use only the contract and expand examples into separate cases', 
     /B1 uses key Enter outside the contract\. B3 reads lives, which the contract state lacks\./
   )
   assert.throws(() => scenarios.validateSpec({ ...example, contract: { ...contract, theme: {} } }), /unknown field/)
-  assert.match(scenarios.render(rows[1], true), /Then board\.0 is \?$/)
+  assert.match(
+    scenarios.render(rows[1], i => (i === rows[1].then.length - 1 ? '?' : null)),
+    /Then board\.0 is \?$/
+  )
+  // The acceptance check hides every expected value behind a numbered blank, not only the last.
+  let blank = 0
+  assert.match(
+    scenarios.render(rows[0], () => '?' + ++blank),
+    /Then board\.0 is \?1\n {2}Then score is \?2$/
+  )
+  assert.deepEqual(scenarios.expectedValues(rows[0]), [[4, 0, 0, 0], 4])
   assert.match(scenarios.renderContract(contract), /^window\.agora\.load\(\{board array, score integer/)
 })
 
@@ -213,7 +223,9 @@ test('The Ember benchmark scores a version through its published interface', asy
   const reference = path.join(__dirname, 'fixtures', 'ember.html')
   const html = fs.readFileSync(reference, 'utf8')
   // The same page with a theme control that only ever switches to dark.
-  const broken = path.join(fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'agora-ember-')), 'broken.html')
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'agora-ember-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const broken = path.join(dir, 'broken.html')
   fs.writeFileSync(broken, html.replace("theme = theme === 'light' ? 'dark' : 'light'", "theme = 'dark'"))
   const scorer = path.join(repo, 'benchmarks', 'ember', 'score.cjs')
   const [good, bad] = JSON.parse((await run(process.execPath, [scorer, reference, broken])).stdout)
@@ -285,7 +297,7 @@ test(
 
     const models = ['gpt-orchestrator', 'gpt-one', 'claude-two', 'qwen-three', 'claude-four', 'gpt-five']
     const calls = []
-    const expected = scenarios.validateSpec(example).scenarios.map(s => scenarios.expectedValue(s))
+    const expected = scenarios.validateSpec(example).scenarios.flatMap(s => scenarios.expectedValues(s))
     let builds = 0
     const hidden = [
       {
@@ -730,7 +742,7 @@ test(
       ...example,
       scenarios: example.scenarios.map(s => (s.id === 'A7' ? { ...s, then: [{ state: 'score', equals: 20 }] } : s))
     }
-    const expected = scenarios.validateSpec(wrong).scenarios.map(s => scenarios.expectedValue(s))
+    const expected = scenarios.validateSpec(wrong).scenarios.flatMap(s => scenarios.expectedValues(s))
     const kept = page.replace('        score = 0\n', '        score = score ?? 0\n')
     assert.notEqual(kept, page)
     let builds = 0
