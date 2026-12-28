@@ -473,7 +473,7 @@ test('Tideglass verifies both viewport sizes in the selected browser', async t =
   assert.deepEqual(await verify(html, read), ['1280,850', '390,844'])
 })
 
-test('Model suggestions keep QA optional and cannot start offline downloads on a narrow screen', async t => {
+test('Model suggestions fit a narrow screen and cannot start offline downloads', async t => {
   const checks = require('../src/browser/checks.cjs')
   if (!checks.browser()) return t.skip('Install a supported browser')
   const catalog = require('../src/models/public-models.cjs')
@@ -493,12 +493,10 @@ test('Model suggestions keep QA optional and cannot start offline downloads on a
       name: 'Offline',
       steps: [
         ['count', '#publicList > .row', 3],
-        ['count', 'details button:disabled', 2],
-        ['count', 'details[open]', 0],
+        ['count', '#publicList button:disabled', 3],
         ['count', '#publicList a', 0],
         ['attr', 'body', 'data-fit', 'true'],
-        ['click', 'summary'],
-        ['visible', '[data-public="r1qa7"]', true]
+        ['visible', '[data-public="gemma31"]', true]
       ]
     }
   ])

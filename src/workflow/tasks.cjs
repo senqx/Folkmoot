@@ -325,8 +325,25 @@ async function tasks({
   }
   // An agent from another model family predicts the last expected value of every scenario
   // without seeing it. Returns the scenarios it disagrees with.
+  // From all-values-v1 every expected value is hidden behind a numbered blank, so a wrong value anywhere
+  // is caught. Older sessions replay their original check of the last value of each scenario.
+  const allValues = session.acceptancePolicy === 'all-values-v1'
   async function crossCheck(spec) {
     const rows = scenarios.validateSpec(spec).scenarios
+    const expectations = rows.flatMap(s => {
+      const each = scenarios.expectedValues(s).map((value, i) => ({ s, expect: s.then[i], value }))
+      return allValues ? each : each.slice(-1)
+    })
+    let blanks = 0
+    const blank = s => i => (allValues ? '?' + ++blanks : i === s.then.length - 1 ? '?' : null)
+    const ask = allValues
+      ? 'Which value replaces each blank? Return {"values":[value of ?1, value of ?2, ...]} with ' +
+        expectations.length +
+        ' values.'
+      : 'For each scenario in order, which value replaces "?"? Return {"values":[VALUE, ...]} with ' +
+        rows.length +
+        ' values.'
+    const order = allValues ? ' values, one for each blank in order.' : ' values in scenario order.'
     const checker = choose([orchestrator], /test|qa|review/i)
     event('Investigating', 'Predicting the expected results of the draft without seeing them', {
       actor: checker.id,
@@ -343,22 +360,28 @@ async function tasks({
         '\n\nContract: ' +
         JSON.stringify(spec.contract) +
         '\n\nScenarios:\n' +
-        rows.map(s => scenarios.render(s, true)).join('\n') +
-        '\n\nFor each scenario in order, which value replaces "?"? Return {"values":[VALUE, ...]} with ' +
-        rows.length +
-        ' values.',
-      2000,
+        rows.map(s => scenarios.render(s, blank(s))).join('\n') +
+        '\n\n' +
+        ask,
+      allValues ? 4000 : 2000,
       value => {
-        if (!Array.isArray(value?.values) || value.values.length !== rows.length)
-          throw Error('Return ' + rows.length + ' values in scenario order.')
+        if (!Array.isArray(value?.values) || value.values.length !== expectations.length)
+          throw Error('Return ' + expectations.length + order)
         return value.values
       }
     )
     if (!values) return []
-    return rows.flatMap((s, i) =>
-      scenarios.matches(s, values[i], scenarios.expectedValue(s))
+    return expectations.flatMap(({ s, expect, value }, i) =>
+      scenarios.agrees(expect, values[i], value)
         ? []
-        : [{ id: s.id, expected: scenarios.expectedValue(s), predicted: values[i] }]
+        : [
+            {
+              id: s.id,
+              ...(allValues ? { subject: expect.state ?? expect.text ?? expect.visible ?? expect.count } : {}),
+              expected: value,
+              predicted: values[i]
+            }
+          ]
     )
   }
   // Acceptance tests come from the project, unless this session adds a request to the brief.
@@ -393,6 +416,7 @@ async function tasks({
               .map(
                 d =>
                   d.id +
+                  (d.subject ? ' ' + d.subject : '') +
                   ': the draft expects ' +
                   JSON.stringify(d.expected) +
                   ', the check predicts ' +
@@ -763,7 +787,7 @@ async function tasks({
         '\n\nContract: ' +
         JSON.stringify(spec.contract) +
         '\n\nScenario:\n' +
-        scenarios.render(s, true) +
+        scenarios.render(s, i => (i === s.then.length - 1 ? '?' : null)) +
         '\n\nWhich value replaces "?" according to the brief and the contract? Return {"value":VALUE,"reason":"one sentence"}.',
       600,
       value => {
@@ -842,6 +866,7 @@ async function tasks({
     const decision = await voting.deliberate({
       actors,
       policy: session.votingPolicy,
+      version: session.votingProtocol,
       disputePolicy: session.disputePolicy,
       executable: true,
       independent: true,

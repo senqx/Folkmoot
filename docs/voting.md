@@ -48,6 +48,8 @@ Agora is built for imperfect models. One weak voter can still notice a defect th
 
 ## Records and reports
 
+New sessions record the protocol `deliberation-v3`. Every ballot prompt starts with the shared evidence and ends with the voter's focus, so a provider that caches prompt prefixes, such as llama.cpp, reads the evidence once per round. Sessions from `deliberation-v2` keep the focus first and replay unchanged.
+
 Each decision records every private ballot, the review reason and the outcome, for example `Approved · 12 yes · 3 no · 0 abstained`. Run `node agora.cjs audit PROJECT_ID` to replay the ballots and confirm that every outcome follows from them. Team activity shows the tokens each model used per activity.
 
 ## Earlier rules

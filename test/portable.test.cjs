@@ -88,16 +88,12 @@ test('Dispute counts separate independent evidence, ratified proposals, user dir
   assert.equal(decisions.at(-1).source, 'pending')
   assert.equal(decisions[2].id, 3)
 })
-test('The optional public catalog uses current model IDs', () => {
+test('The public catalog uses current model IDs', () => {
   const catalog = require('../src/models/public-models.cjs')
   const models = catalog.list()
   assert.deepEqual(
     models.map(m => m.id),
-    ['qwen38', 'gemma26', 'gemma31', 'r1qa7', 'r1qa32']
-  )
-  assert.deepEqual(
-    models.filter(m => m.optional).map(m => m.id),
-    ['r1qa7', 'r1qa32']
+    ['qwen38', 'gemma26', 'gemma31']
   )
   assert(models.every(m => m.title && m.role && m.description && m.ram >= 16 && m.size > 0))
   assert.throws(() => catalog.start('qwen08'), /Unknown public model/)
@@ -300,7 +296,7 @@ test(
     if (!require('../src/browser/checks.cjs').browser()) return t.skip('Install a supported browser')
     const scenarios = require('../src/workflow/scenarios.cjs')
     const spec = JSON.parse(fs.readFileSync(path.join(repo, 'examples', 'tests.2048.json'), 'utf8'))
-    const expected = scenarios.validateSpec(spec).scenarios.map(s => scenarios.expectedValue(s))
+    const expected = scenarios.validateSpec(spec).scenarios.flatMap(s => scenarios.expectedValues(s))
     const page = fs.readFileSync(path.join(__dirname, 'fixtures', '2048.html'), 'utf8')
     const hidden = {
       id: 'T1',

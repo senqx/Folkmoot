@@ -4,11 +4,10 @@ const path = require('node:path'),
 const args = process.argv.slice(2)
 const verify = args.length === 1 && args[0] === '--verify'
 const [label, model, port] = verify ? ['verify', 'dry-run', '1'] : args
-const ollama = label?.startsWith('ollama-')
 if (
   !verify &&
   (args.length !== 3 ||
-    !/^(ollama-)?(gemma26|gemma31|qwen38)$/.test(label) ||
+    !/^(gemma26|gemma31|qwen38)$/.test(label) ||
     !model ||
     !/^\d{1,5}$/.test(port) ||
     +port < 1 ||
@@ -30,26 +29,15 @@ function note(s) {
   console.log(s)
   fs.appendFileSync(logname, new Date().toISOString() + ' ' + s + '\n')
 }
-async function request(body) {
-  const { messages, response_format, max_tokens } = JSON.parse(body)
-  const native = {
-    model,
-    messages,
-    format: response_format.json_schema.schema,
-    options: { temperature: 0, num_ctx: 1280, num_predict: max_tokens, num_thread: 3 },
-    think: false,
-    keep_alive: '10m',
-    stream: false
-  }
-  const payload = ollama ? JSON.stringify(native) : body
-  const data = await new Promise((resolve, reject) => {
+function request(payload) {
+  return new Promise((resolve, reject) => {
     const req = require('node:http').request(
-      url + (ollama ? '/api/chat' : '/v1/chat/completions'),
+      url + '/v1/chat/completions',
       {
         method: 'POST',
         signal: AbortSignal.timeout(1200000),
         headers: {
-          ...(ollama ? {} : { authorization: 'Bearer ' + token }),
+          authorization: 'Bearer ' + token,
           'content-type': 'application/json',
           'content-length': Buffer.byteLength(payload)
         }
@@ -74,38 +62,18 @@ async function request(body) {
     )
     req.on('error', reject).end(payload)
   })
-  if (ollama) {
-    const status = await (await fetch(url + '/api/ps', { redirect: 'error', signal: AbortSignal.timeout(5000) })).json()
-    const info = status.models.find(x => x.name === model || x.name === model + ':latest')
-    if (!info?.size_vram) throw Error('No Ollama GPU placement')
-    return {
-      choices: [{ message: data.message, finish_reason: data.done_reason }],
-      usage: { prompt_tokens: data.prompt_eval_count, completion_tokens: data.eval_count },
-      timings: {
-        gpu_bytes: info.size_vram,
-        prompt_ms: data.prompt_eval_duration / 1e6,
-        predicted_ms: data.eval_duration / 1e6,
-        load_ms: data.load_duration / 1e6
-      }
-    }
-  }
-  return data
 }
 async function ready() {
   for (let i = 0; i < 200; i++) {
     try {
-      const r = await fetch(url + (ollama ? '/api/tags' : '/v1/models'), {
-        headers: ollama ? {} : { authorization: 'Bearer ' + token },
+      const r = await fetch(url + '/v1/models', {
+        headers: { authorization: 'Bearer ' + token },
         redirect: 'error',
         signal: AbortSignal.timeout(2500)
       })
       if (r.ok) {
         const list = await r.json()
-        if (
-          ollama
-            ? list.models.some(x => x.name === model || x.name === model + ':latest')
-            : list.data.some(x => x.id === model)
-        ) {
+        if (list.data.some(x => x.id === model)) {
           note('ready after ' + (Date.now() - begin))
           return
         }
@@ -228,6 +196,8 @@ async function run(id, arm) {
     await v.deliberate({
       actors: group,
       maker: { id: 0 },
+      // The benchmark's prompts are fixed by digest, so it keeps the prompt order it was published with.
+      version: 'deliberation-v2',
       policy: 'consensus',
       disputePolicy: policy,
       executable: true,

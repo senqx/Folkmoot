@@ -5,18 +5,21 @@ const valid = n => Number.isSafeInteger(n) && n >= 0
 function tokens(usage = {}) {
   const inputTokens = usage?.prompt_tokens ?? usage?.input_tokens
   const outputTokens = usage?.completion_tokens ?? usage?.output_tokens
+  // Input the provider read from its prompt cache. It is part of input and costs less.
+  const cachedTokens = usage?.prompt_tokens_details?.cached_tokens ?? usage?.cached_input_tokens
   const totalTokens =
     usage?.total_tokens ?? (valid(inputTokens) && valid(outputTokens) ? inputTokens + outputTokens : undefined)
-  return { inputTokens, outputTokens, totalTokens }
+  return { inputTokens, outputTokens, totalTokens, cachedTokens }
 }
 
 function report(requests = []) {
   const groups = { model: new Map(), activity: new Map() }
-  const empty = () => ({ calls: 0, input: 0, output: 0, total: 0, missing: 0 })
+  const empty = () => ({ calls: 0, input: 0, cached: 0, output: 0, total: 0, missing: 0 })
   const summary = empty()
   function add(row, request) {
     row.calls++
     if (valid(request.inputTokens)) row.input += request.inputTokens
+    if (valid(request.cachedTokens)) row.cached += request.cachedTokens
     if (valid(request.outputTokens)) row.output += request.outputTokens
     if (valid(request.totalTokens)) row.total += request.totalTokens
     else row.missing++

@@ -68,7 +68,6 @@ if (process.argv[2] === 'best') {
   if (runs.some(x => x.cases !== 32)) process.exit(2)
   console.log(winner.label)
 } else {
-  for (const name of names) if (fs.existsSync(base + '/ollama-' + name)) runs.push(stats('ollama-' + name))
   fs.writeFileSync(base + '/scores.json', JSON.stringify(runs, null, 2))
   console.table(runs.map(({ rows, ...r }) => r))
 }

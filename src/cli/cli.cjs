@@ -100,14 +100,13 @@ const commands = {
   },
   async models({ json }) {
     const cfg = load()
-    const choices = cfg.providers.length
-      ? cfg.providers
-      : [
-          { name: 'ollama', url: 'http://127.0.0.1:11434/v1' },
-          { name: 'studio', url: 'http://127.0.0.1:1234/v1' }
-        ]
+    if (!cfg.providers.length) {
+      process.exitCode = 1
+      if (json) return out([])
+      return console.error('No providers. Start a built-in model with public start ID, or register a server with add.')
+    }
     const result = await Promise.all(
-      choices.map(async p => {
+      cfg.providers.map(async p => {
         const item = { name: p.name, url: p.url }
         try {
           const ids = await models(p)

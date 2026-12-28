@@ -98,8 +98,6 @@ Use these estimates for one text model, one active request and a modest context 
 
 | Host RAM | Candidate | Weights | Suggested experiment |
 | --- | --- | ---: | --- |
-| 16 GB | [Qwen3.5 9B](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) Q4_K_M | 5.84 GB | Historical reviewer |
-| 16 GB | [Gemma 4 12B](https://huggingface.co/Xylolabs/gemma-4-12B-GGUF) Q4_K_M | 7.38 GB | Historical author, close to the limit on busy desktops |
 | 32 GB | [Gemma 4 26B A4B](https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF) UD-Q4_K_XL | 16.9 GB | Test review throughput |
 | 32 GB | [Qwen3.8 27B](https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF) Q4_K_M | 19 GB | First coding candidate |
 | 32 GB | [Gemma 4 31B](https://huggingface.co/unsloth/gemma-4-31B-it-GGUF) Q4_K_M | 19.1 GB | Compare an independent author |

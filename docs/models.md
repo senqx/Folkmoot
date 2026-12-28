@@ -20,15 +20,13 @@ node agora.cjs public start qwen38
 node agora.cjs public
 ```
 
-The catalog features three optional downloads. Expand **More models for testing** for two additional QA options. Role labels are suggestions and do not bind agents. Opening the catalog uses bundled metadata and does not download weights. Choose a single model on a 32 GB PC. Each agent can reuse that server. Use **Add model** to connect a different model or a server you manage without using the catalog.
+The catalog offers three downloads. Role labels are suggestions and do not bind agents. Opening the catalog uses bundled metadata and does not download weights. Choose a single model on a 32 GB PC. Each agent can reuse that server. Use **Add model** to connect a different model or a server you manage without using the catalog.
 
 | ID | Model | Weight download | Default port |
 | --- | --- | ---: | ---: |
 | qwen38 | [Qwen3.8 27B](https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF) | 19.4 GB | 11926 |
 | gemma26 | [Gemma 4 26B A4B IT](https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF) | 16.9 GB | 11927 |
 | gemma31 | [Gemma 4 31B IT](https://huggingface.co/unsloth/gemma-4-31B-it-GGUF) | 18.3 GB | 11925 |
-| r1qa7 | [DeepSeek-R1 Distill Qwen 7B](https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-7B-GGUF) | 4.7 GB | 11928 |
-| r1qa32 | [DeepSeek-R1 Distill Qwen 32B](https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF) | 19.9 GB | 11929 |
 
 **Sizing guidance.** Allow 22 GB of disk space per download. Reserve memory for context, the runtime, other applications and the OS. Agora starts one slot of 16,384 tokens, or 32,768 tokens on a host with 48 GB or more, so a review of a larger project fits. A practical CPU target is 8 modern physical cores, AVX2 on x64 or NEON on ARM64, and high memory bandwidth. These are recommendations, not a measured performance floor. Run the team smoke test before committing to a long task. No inference CPU minimum applies when using a separate server. On hosts with less than 48 GiB total RAM the installer requires stopping one managed model before loading another. For both together, plan for 64 GB and check available memory.
 
@@ -178,7 +176,7 @@ node agora.cjs models
 AGORA_MODEL_SLOTS=2 node agora.cjs serve
 ```
 
-Use Models to override individual roles. Each request launches a fresh CLI process and sends the transcript to that provider. The model list reflects configuration. Test actual access before starting a team. Output budgets and schemas are prompt instructions. A full project can make hundreds of calls even at low reasoning effort.
+Use Models to override individual roles. Each request launches a fresh CLI process and sends the transcript to that provider. Every request runs in the same empty folder, because the CLI names its folder near the start of each request. That lets Claude through Codex read the CLI's instructions from its prompt cache, about 10,000 tokens per request. GPT through Codex reuses no cache between requests. The model list reflects configuration. Test actual access before starting a team. Output budgets and schemas are prompt instructions. A full project can make hundreds of calls even at low reasoning effort.
 
 ## Provider and adapter contract
 
@@ -199,25 +197,7 @@ Direct registration supports two standard JSON operations. For endpoints identif
 {"choices":[{"message":{"role":"assistant","content":"YES. The button has a visible label."},"finish_reason":"stop"}]}
 ```
 
-### Ollama
-
-[Ollama](https://ollama.com/) is an optional local runtime. Start Ollama separately. With a model already downloaded, register its [OpenAI-compatible endpoint](https://docs.ollama.com/api/openai-models) and use an exact model ID from the listing.
-
-```sh
-ollama list
-node agora.cjs add ollama http://127.0.0.1:11434/v1
-node agora.cjs models
-```
-
-For example, if installed, bind `node agora.cjs bind ollama qwen3.8:27b 0 Implementation` for team 0. On a 32 GB host start with one loaded model and one active request. Check `ollama ps` while the model is active to verify CPU/GPU placement. Ollama controls acceleration for its own models. Agora's GPU switch applies only to managed llama.cpp runtimes.
-
-For a different API, use a local gateway. The included examples/ollama-adapter.cjs illustrates a native adapter. For a server with a compatible /v1 API, registration alone is simpler.
-
-```sh
-node agora.cjs bridge examples/ollama-adapter.cjs 11888
-```
-
-In another terminal, run `node agora.cjs add native http://127.0.0.1:11888/v1`, then `node agora.cjs models`. Bind the desired model. The example connects to the native Ollama service already running on 127.0.0.1:11434. It does not install Ollama.
+For a provider with a different API, run a trusted local adapter with `node agora.cjs bridge FILE PORT` and register the bridge. [examples/cli-adapter.cjs](../examples/cli-adapter.cjs) is a complete adapter.
 
 Agora refuses a single model response larger than 32 MB, including streamed reasoning, so a faulty server cannot fill memory. The request fails like any other provider error.
 
