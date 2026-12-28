@@ -1,5 +1,5 @@
 name: Feature request
-description: Describe a workflow that Agora could support or improve.
+description: Describe a workflow that Thingmote could support or improve.
 body:
   - type: markdown
     attributes:

@@ -9,7 +9,7 @@ if (
   !['gpt', 'claude'].includes(provider) ||
   !['check', 'generate', 'score'].includes(mode)
 )
-  throw Error('From Agora root run node benchmarks/comparison/run.cjs check|generate|score ledger|slots gpt|claude')
+  throw Error('From Thingmote root run node benchmarks/comparison/run.cjs check|generate|score ledger|slots gpt|claude')
 const repo = path.resolve(__dirname, '../..'),
   kit = path.join(__dirname, task),
   root = path.join(repo, 'runs', 'comparison', task, provider)
@@ -131,7 +131,7 @@ async function main() {
       return
     }
     plan.model = process.env[provider === 'gpt' ? 'BENCH_GPT' : 'BENCH_CLAUDE']
-    if (!plan.model) throw Error('Set BENCH_GPT or BENCH_CLAUDE and configure the Agora CLI adapter')
+    if (!plan.model) throw Error('Set BENCH_GPT or BENCH_CLAUDE and configure the Thingmote CLI adapter')
     cli = require(repo + '/examples/cli-adapter.cjs')
     if (!(await cli.models()).includes(plan.model)) throw Error('Model is not registered in the CLI adapter')
     if (has('plan.json')) assert.deepEqual(read('plan.json'), plan)

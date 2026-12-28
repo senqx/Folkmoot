@@ -4,25 +4,25 @@ Compare GPT and Claude with the recorded Gemma 4 26B A4B baseline on Even Ledger
 
 ## Run from the repository root
 
-Use Node 24 and a supported browser. Run `node agora.cjs doctor`. The runner calls the [CLI adapter](../../examples/cli-adapter.cjs) directly, without a dashboard or bridge server. Use already authenticated CLIs. See the [model guide](../../docs/models.md). Each generation starts fresh model sessions and may use paid capacity.
+Use Node 24 and a supported browser. Run `node thingmote.cjs doctor`. The runner calls the [CLI adapter](../../examples/cli-adapter.cjs) directly, without a dashboard or bridge server. Use already authenticated CLIs. See the [model guide](../../docs/models.md). Each generation starts fresh model sessions and may use paid capacity.
 
 Set environment variables in the current process. Replace the model IDs before running. In PowerShell with separate CLIs, use
 
 ```powershell
 $env:BENCH_GPT = 'your-gpt-id'
 $env:BENCH_CLAUDE = 'your-claude-id'
-$env:AGORA_CODEX_MODEL = $env:BENCH_GPT
-$env:AGORA_CLAUDE_MODEL = $env:BENCH_CLAUDE
+$env:THINGMOTE_CODEX_MODEL = $env:BENCH_GPT
+$env:THINGMOTE_CLAUDE_MODEL = $env:BENCH_CLAUDE
 ```
 
 In Bash or Zsh, use
 
 ```sh
 export BENCH_GPT='your-gpt-id' BENCH_CLAUDE='your-claude-id'
-export AGORA_CODEX_MODEL="$BENCH_GPT" AGORA_CLAUDE_MODEL="$BENCH_CLAUDE"
+export THINGMOTE_CODEX_MODEL="$BENCH_GPT" THINGMOTE_CLAUDE_MODEL="$BENCH_CLAUDE"
 ```
 
-If one Codex provider serves both models, set `AGORA_CODEX_MODEL` to both comma-separated IDs and unset `AGORA_CLAUDE_MODEL`. Do not enter secrets in these variables.
+If one Codex provider serves both models, set `THINGMOTE_CODEX_MODEL` to both comma-separated IDs and unset `THINGMOTE_CLAUDE_MODEL`. Do not enter secrets in these variables.
 
 Run the following sequence for each task and provider. Replace `ledger` with `slots` and `gpt` with `claude` as appropriate. Generate all available pairs before scoring.
 

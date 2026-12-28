@@ -109,7 +109,7 @@ test('Orchestrator chat sends a pending direction to its project and request wit
  </script>` +
     panel +
     `<script>
- window.agoraUpdate({running:true,questions:[{id:37,kind:'direction',actor:0,text:'How should we continue?',options:['Proceed','Revise']}]},8,'Timer')
+ window.thingmoteUpdate({running:true,questions:[{id:37,kind:'direction',actor:0,text:'How should we continue?',options:['Proceed','Revise']}]},8,'Timer')
  document.getElementById('oAlert').click()
  // The test iframe disallows native form navigation. Dispatch the submit event locally.
  document.getElementById('oSend').onclick=e=>{

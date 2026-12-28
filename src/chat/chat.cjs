@@ -9,7 +9,7 @@ const check = (ok, msg) => {
   if (!ok) throw Error(msg)
 }
 const { data } = require('../paths.cjs')
-const file = id => path.join(data, 'Agora-chat-' + id + '.json')
+const file = id => path.join(data, 'Thingmote-chat-' + id + '.json')
 function attachment(a) {
   if (!a) return null
   check(
@@ -100,7 +100,7 @@ function cleanReply(text) {
 const tools = {
   reply: '{"action":"reply","message":"Brief answer to a discussion or explicit request for advice."}',
   clarify:
-    '{"action":"clarify","message":"One focused question about the most important missing detail?","options":["Short concrete answer","Another possible answer","Third possible answer"]} Use about three distinct, relevant choices when useful. Omit Other, which Agora adds. Use [] for an open question.',
+    '{"action":"clarify","message":"One focused question about the most important missing detail?","options":["Short concrete answer","Another possible answer","Third possible answer"]} Use about three distinct, relevant choices when useful. Omit Other, which Thingmote adds. Use [] for an open question.',
   check: '{"action":"check"} to test availability of team members and their models.',
   status: '{"action":"status"} to inspect actual activity, progress or the result of a run.',
   library:
@@ -263,7 +263,7 @@ async function reviewGoal(model, history, text, attachment, proposal) {
 
 async function plan(model, context, rows, text, attachment, allowed) {
   const system = [
-    'You are Agora, the team orchestrator. Decide the next step based on the latest user message in context. Express it as ONE JSON object only.',
+    'You are Thingmote, the team orchestrator. Decide the next step based on the latest user message in context. Express it as ONE JSON object only.',
     'Work on the owner’s behalf. When asked to deliver a product, delegate it to the existing team. Never give a tutorial or sample code unless explicitly asked. Do not tell the owner how to staff the team.',
     'If the desired outcome is unclear, ask one short question. Use earlier answers and corrections. When enough is known, propose work immediately. Choose sensible defaults for minor details. Never invent major requirements. Preserve explicit constraints, numerical examples, scoring rules and acceptance tests in every proposal.',
     'The team builds a standalone browser app in one HTML file, with light and dark modes. No backend, shell, repository access, external services or deployment. If the request exceeds this scope, ask whether a feasible alternative would help. Owner approval confirms the objective. The team votes only on the proposed task and subsequent deliverable decisions. Never claim that work has started.',

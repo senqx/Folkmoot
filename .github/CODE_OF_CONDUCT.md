@@ -1,4 +1,4 @@
-# Working together on Agora
+# Working together on Thingmote
 
 Everyone should be able to report a problem, ask a question or challenge a result without being attacked. This applies to issues, pull requests and other project discussions.
 

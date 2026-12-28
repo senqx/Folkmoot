@@ -62,7 +62,7 @@ The current default is `consensus-v8`. Each required voter submits a private bal
 
 ## Communication
 
-**Use ASD-STE100-inspired plain technical English by default.** Keep sentences short. Use consistent terms and active verbs. Name the owner, state the observed result, give the expected result and request one clear decision. Preserve exact names, error messages, commands and code. Use bold for important outcomes and fenced code for snippets. Agora does not enforce the full controlled dictionary or claim formal ASD-STE100 compliance.
+**Use ASD-STE100-inspired plain technical English by default.** Keep sentences short. Use consistent terms and active verbs. Name the owner, state the observed result, give the expected result and request one clear decision. Preserve exact names, error messages, commands and code. Use bold for important outcomes and fenced code for snippets. Thingmote does not enforce the full controlled dictionary or claim formal ASD-STE100 compliance.
 
 > **Engineering needs your decision.** The board is full. No tiles can merge. The function `outcome(cells)` returned an empty string. The test expects `Game over`. Should engineering fix the function and rerun the same test?
 

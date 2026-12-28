@@ -42,7 +42,7 @@ async function request(complete, agent, prompt, data, properties, active) {
           { role: 'user', content: JSON.stringify(data) }
         ],
         64,
-        agent.provider?.startsWith('agora_') ? schema(properties) : undefined
+        agent.provider?.startsWith('thingmote_') ? schema(properties) : undefined
       )
       if (response.finish_reason === 'length') continue
       const obj = JSON.parse(response.message.content.trim())

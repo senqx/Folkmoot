@@ -8,7 +8,7 @@ const deliberation = require('../src/voting/voting.cjs')
 test('Primary switches revoke old previews across teams without changing another operator', async t => {
   const { create } = require('../src/chat/plugins.cjs')
   const fs = require('node:fs')
-  const dir = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'agora-channels-'))
+  const dir = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'thingmote-channels-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const inbox = new Map(),
     sent = [],
@@ -25,7 +25,7 @@ test('Primary switches revoke old previews across teams without changing another
   }))
   for (const team of [0, 1, 2]) {
     for (const p of providers) {
-      const prefix = 'AGORA_' + p.id.toUpperCase() + '_' + team
+      const prefix = 'THINGMOTE_' + p.id.toUpperCase() + '_' + team
       env[prefix + '_CHAT'] = team === 2 ? '99' : '42'
       env[prefix + '_OPERATOR'] = team === 2 ? 'bob' : 'alex'
     }
@@ -50,7 +50,7 @@ test('Primary switches revoke old previews across teams without changing another
     hub.choose(team, { id, operator, previous: revision, confirm: true, clear })
   }
   const send = async (team, id, text) => {
-    inbox.set(team + id, [{ id: String(++seq), time: Date.now() + 1, text: 'Agora ' + team + ': ' + text }])
+    inbox.set(team + id, [{ id: String(++seq), time: Date.now() + 1, text: 'Thingmote ' + team + ': ' + text }])
     await hub.tick()
     await hub.tick()
     return sent.at(-1)
@@ -103,9 +103,9 @@ test('Primary switches revoke old previews across teams without changing another
   await hub.tick()
   assert.deepEqual(
     sent.filter(m => m.id === 'slack').map(m => m.text),
-    ['🤖 Agora · 🔔 Update · Team 0 · Blocked']
+    ['🤖 Thingmote · 🔔 Update · Team 0 · Blocked']
   )
-  env.AGORA_TELEGRAM_2_CHAT = '100'
+  env.THINGMOTE_TELEGRAM_2_CHAT = '100'
   assert.equal(row(2, 'telegram').enabled, false)
   assert.equal(row(2, 'telegram').primary, false)
   assert.equal(hub.canForward(2, 'telegram', '100'), false)
@@ -561,7 +561,7 @@ test('Optional channels are disabled by default, filter and deduplicate inbound 
   }
   const empty = create({ ...options, env: {} })
   assert.throws(() => empty.set(3, { id: 'fixture', enabled: true }))
-  const hub = create({ ...options, env: { AGORA_FIXTURE_3_TOKEN: 'sensitive' } })
+  const hub = create({ ...options, env: { THINGMOTE_FIXTURE_3_TOKEN: 'sensitive' } })
   assert.equal(hub.list(3)[0].enabled, false)
   hub.notify(3, 'Hidden')
   await hub.tick()
@@ -572,20 +572,20 @@ test('Optional channels are disabled by default, filter and deduplicate inbound 
   hub.notify(3, 'Done')
   const time = Date.now() + 100
   inbox.push(
-    { id: 'a', time: 1, text: 'Agora 3: old' },
+    { id: 'a', time: 1, text: 'Thingmote 3: old' },
     { id: 'b', time, text: 'unrelated' },
-    { id: 'c', time, text: 'Agora 4: other' },
-    { id: 'e', time, text: 'Agora 3: /chat' },
-    { id: 'd', time, text: 'Agora 3: Hello' }
+    { id: 'c', time, text: 'Thingmote 4: other' },
+    { id: 'e', time, text: 'Thingmote 3: /chat' },
+    { id: 'd', time, text: 'Thingmote 3: Hello' }
   )
   await Promise.all([hub.tick(), hub.tick()])
   await hub.tick()
   await hub.tick()
   assert.deepEqual(requests, [[3, 'Hello']])
   assert.deepEqual(sent, [
-    '🤖 Agora · 🔔 Update · Team 3 · Done',
-    '🤖 Agora · 💬 Orchestrator chat · Team 3 · Your messages now go to the Orchestrator. Use /menu to leave chat.',
-    '🤖 Agora · 💬 Orchestrator chat · Team 3 · Answer'
+    '🤖 Thingmote · 🔔 Update · Team 3 · Done',
+    '🤖 Thingmote · 💬 Orchestrator chat · Team 3 · Your messages now go to the Orchestrator. Use /menu to leave chat.',
+    '🤖 Thingmote · 💬 Orchestrator chat · Team 3 · Answer'
   ])
   assert(!saved.includes('sensitive') && !JSON.stringify(hub.list(3)).includes('sensitive'))
   hub.set(3, { id: 'fixture', enabled: true, inbound: true, subscriptions: ['Blocked'] })
@@ -628,7 +628,7 @@ test('A channel answers its open question with an option number or your own word
     file: require('node:path').join(__dirname, 'absent-' + Date.now() + '.json')
   })
   const post = (text, time = Date.now() + 100) =>
-    inbox.push({ id: String(inbox.length + 1), time, text: 'Agora 0: ' + text })
+    inbox.push({ id: String(inbox.length + 1), time, text: 'Thingmote 0: ' + text })
   // The hub records the option that a number or the opening words pick.
   const q = {
     id: 12,
@@ -647,7 +647,7 @@ test('A channel answers its open question with an option number or your own word
   await hub.tick()
   assert.equal(sent.length, 0)
   assert.throws(() => hub.set(0, { id: 'fixture', enabled: true, directions: true }))
-  // Without remote answers the question stays in Agora and text goes to the Orchestrator.
+  // Without remote answers the question stays in Thingmote and text goes to the Orchestrator.
   post('/chat')
   post('What is happening?')
   await hub.tick()
@@ -656,7 +656,7 @@ test('A channel answers its open question with an option number or your own word
   hub.set(0, { id: 'fixture', enabled: true, inbound: true, directions: true })
   post('/chat')
   await hub.tick()
-  assert.match(sent.at(-1), /^🤖 Agora · 📌 Team question · Team 0 · Alpha · Question #12/)
+  assert.match(sent.at(-1), /^🤖 Thingmote · 📌 Team question · Team 0 · Alpha · Question #12/)
   assert.match(sent.at(-1), /1\. Dark\n2\. Light\n\nReply with an option number or your own answer\.$/)
   post('2')
   await hub.tick()
@@ -703,7 +703,7 @@ test('The primary channel pauses, resumes and stops the running project, and sto
     file: require('node:path').join(__dirname, 'absent-control-' + Date.now() + '.json')
   })
   const send = async text => {
-    inbox.push({ id: String(inbox.length + 1), time: Date.now() + 100, text: 'Agora 0: ' + text })
+    inbox.push({ id: String(inbox.length + 1), time: Date.now() + 100, text: 'Thingmote 0: ' + text })
     await hub.tick()
     await hub.tick()
     return sent.at(-1)
@@ -766,13 +766,13 @@ test('A long team question arrives in full across parts and can be answered from
   assert.ok(sent.length > 1)
   assert.match(
     sent[0],
-    new RegExp('^🤖 Agora · 📌 Team question · Team 0 · V10 · Question #7 · part 1 of ' + sent.length)
+    new RegExp('^🤖 Thingmote · 📌 Team question · Team 0 · V10 · Question #7 · part 1 of ' + sent.length)
   )
   assert.ok(sent.every(text => text.length < 3400))
   for (const line of scenarios) assert.ok(sent.some(text => text.includes(line + '\n') || text.endsWith(line)))
   assert.ok(sent.slice(0, -1).every(text => !text.includes('Reply with')))
   assert.match(sent.at(-1), /1\. Approve these acceptance tests\.\n\nReply with an option number or your own answer\.$/)
-  inbox.push({ id: '1', time: Date.now() + 100, text: 'Agora 0: approve' })
+  inbox.push({ id: '1', time: Date.now() + 100, text: 'Thingmote 0: approve' })
   await hub.tick()
   assert.deepEqual(answers, ['approve'])
 })
@@ -812,12 +812,12 @@ test('Approval buttons bind to the private operator and current proposal across 
     sent.push(JSON.parse(opts.body))
     return Response.json({})
   })
-  const env = { AGORA_TEAMS_0_FLOW_URL: 'https://example.invalid/flow', AGORA_SLACK_0_APP_TOKEN: 'app' }
+  const env = { THINGMOTE_TEAMS_0_FLOW_URL: 'https://example.invalid/flow', THINGMOTE_SLACK_0_APP_TOKEN: 'app' }
   for (const name of ['TELEGRAM', 'SLACK', 'TEAMS'])
     Object.assign(env, {
-      ['AGORA_' + name + '_0_CHAT']: name === 'SLACK' ? 'D12' : '42',
-      ['AGORA_' + name + '_0_TOKEN']: 'token',
-      ['AGORA_' + name + '_0_USER']: 'u'
+      ['THINGMOTE_' + name + '_0_CHAT']: name === 'SLACK' ? 'D12' : '42',
+      ['THINGMOTE_' + name + '_0_TOKEN']: 'token',
+      ['THINGMOTE_' + name + '_0_USER']: 'u'
     })
   const answers = []
   let pending = []
@@ -856,7 +856,7 @@ test('Approval buttons bind to the private operator and current proposal across 
     service.set(0, { id, enabled: true, inbound: true, directions: true, control: true })
   }
   // Date each message when it is sent. A channel ignores messages older than its latest enable.
-  const text = 'Agora 0: timer',
+  const text = 'Thingmote 0: timer',
     chat = { type: 'private', id: 42 },
     date = () => Date.now() + 1000
   enable('telegram')
@@ -940,14 +940,14 @@ test('Approval buttons bind to the private operator and current proposal across 
     })
   // Every channel needs /chat before ordinary text reaches the Orchestrator.
   post('0', text)
-  post('chat', 'Agora 0: /chat')
+  post('chat', 'Thingmote 0: /chat')
   for (let i = 0; i < 3; i++) await service.tick()
-  assert.match(sent.at(-2).body.content, /^🤖 Agora · 🧭 Menu · Team 0 · ⚠️ Message not sent/)
+  assert.match(sent.at(-2).body.content, /^🤖 Thingmote · 🧭 Menu · Team 0 · ⚠️ Message not sent/)
   assert.match(
     sent.at(-1).body.content,
-    /^🤖 Agora · 💬 Orchestrator chat · Team 0 · Your messages now go to the Orchestrator/
+    /^🤖 Thingmote · 💬 Orchestrator chat · Team 0 · Your messages now go to the Orchestrator/
   )
-  // Teams shows Agora's messages as the operator's. A labeled echo is never read back as a request.
+  // Teams shows Thingmote's messages as the operator's. A labeled echo is never read back as a request.
   const delivered = sent.length
   post('echo', sent.at(-1).body.content)
   for (let i = 0; i < 2; i++) await service.tick()
@@ -971,7 +971,7 @@ test('Approval buttons bind to the private operator and current proposal across 
   enable('slack')
   const at = date()
   history.push(
-    { type: 'message', user: 'u', ts: String(at / 1000), text: 'Agora 0: /chat' },
+    { type: 'message', user: 'u', ts: String(at / 1000), text: 'Thingmote 0: /chat' },
     { type: 'message', user: 'u', ts: String((at + 1) / 1000), text }
   )
   await service.tick()
@@ -1004,17 +1004,17 @@ test('Approval buttons bind to the private operator and current proposal across 
   assert.deepEqual(answers, ['Use the office theme', 'Light', 'Automatic'])
   service.remove(0)
 })
-test('The Teams private channel posts each Agora message as a card and never reads it back', async t => {
+test('The Teams private channel posts each Thingmote message as a card and never reads it back', async t => {
   const fs = require('node:fs'),
     path = require('node:path')
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'agora-teams-channel-'))
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'thingmote-teams-channel-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const tokenFile = path.join(dir, 'token.json')
   fs.writeFileSync(tokenFile, JSON.stringify({ access_token: 'mock', expires_at: Date.now() / 1000 + 3600 }))
   // The module reads the token file location when it loads.
-  process.env.AGORA_TEAMS_CHANNEL_TOKEN_FILE = tokenFile
+  process.env.THINGMOTE_TEAMS_CHANNEL_TOKEN_FILE = tokenFile
   const channel = require('../examples/teams-channel.cjs')
-  delete process.env.AGORA_TEAMS_CHANNEL_TOKEN_FILE
+  delete process.env.THINGMOTE_TEAMS_CHANNEL_TOKEN_FILE
   let posted
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     if (opts.method === 'POST') {
@@ -1039,7 +1039,7 @@ test('The Teams private channel posts each Agora message as a card and never rea
   const signal = new AbortController().signal
   await channel.send(
     config,
-    '🤖 Agora · 📌 Team question · Team 0 · V10 · Question #4\n\nKeep *A3*?\n1. Keep it',
+    '🤖 Thingmote · 📌 Team question · Team 0 · V10 · Question #4\n\nKeep *A3*?\n1. Keep it',
     signal
   )
   const { id, contentType, content } = posted.attachments[0]
@@ -1047,7 +1047,7 @@ test('The Teams private channel posts each Agora message as a card and never rea
   assert.equal(contentType, 'application/vnd.microsoft.card.adaptive')
   const [header, ...lines] = JSON.parse(content).body
   assert.equal(header.style, 'warning')
-  assert.equal(header.items[0].text, '🤖 Agora · 📌 Team question')
+  assert.equal(header.items[0].text, '🤖 Thingmote · 📌 Team question')
   // Text keeps its characters, and an empty line adds space before the next line.
   assert.deepEqual(
     lines.map(line => [line.inlines[0].text, line.spacing]),
@@ -1060,7 +1060,7 @@ test('The Teams private channel posts each Agora message as a card and never rea
   const rows = await channel.read(config, { team: 0 }, signal)
   assert.deepEqual(
     rows.map(row => row.text),
-    ['', '', 'Agora 0: 1']
+    ['', '', 'Thingmote 0: 1']
   )
 })
 test('Teams self-chat verifies sole membership and ignores personal notes and labeled echoes', async t => {
@@ -1078,7 +1078,7 @@ test('Teams self-chat verifies sole membership and ignores personal notes and la
     }
     if (url.includes('/messages'))
       return Response.json({
-        value: ['remember lunch', out, 'Agora, what is the status?', 'Agora 2: status'].map(content => ({
+        value: ['remember lunch', out, 'Thingmote, what is the status?', 'Thingmote 2: status'].map(content => ({
           messageType: 'message',
           from: { user: { id: 'me' } },
           body: { content }
@@ -1087,11 +1087,11 @@ test('Teams self-chat verifies sole membership and ignores personal notes and la
     return Response.json({ chatType: 'oneOnOne' })
   })
   await teams.verify(config, signal)
-  // Agora's own labeled message in the self-chat is never read back as a request.
-  await teams.send(config, '🤖 Agora · 📌 Team question · Team 0 · Alpha · Question #1', signal)
-  assert.equal(out, '🤖 Agora · 📌 Team question · Team 0 · Alpha · Question #1')
+  // Thingmote's own labeled message in the self-chat is never read back as a request.
+  await teams.send(config, '🤖 Thingmote · 📌 Team question · Team 0 · Alpha · Question #1', signal)
+  assert.equal(out, '🤖 Thingmote · 📌 Team question · Team 0 · Alpha · Question #1')
   const rows = await teams.read(config, { team: 0 }, signal)
-  assert.deepEqual(rows.map(x => x.text).filter(Boolean), ['Agora 0: what is the status?'])
+  assert.deepEqual(rows.map(x => x.text).filter(Boolean), ['Thingmote 0: what is the status?'])
   members.push({ userId: 'someone' })
   await assert.rejects(teams.verify(config, signal), /self-chat/)
 })
@@ -1106,14 +1106,14 @@ test('Teams, Outlook, Telegram and Slack use only the configured recipient and s
       return Response.json({
         result: [42, 43].map(i => ({
           update_id: i,
-          message: { chat: { type: 'private', id: 42 }, from: { id: i }, date: 100, text: 'Agora 1: hello' }
+          message: { chat: { type: 'private', id: 42 }, from: { id: i }, date: 100, text: 'Thingmote 1: hello' }
         }))
       })
     if (opts.body) return Response.json({})
     if (url.includes('conversations.history'))
       return Response.json({
         messages: [
-          { type: 'message', user: 'u', text: 'Agora 1: hello', ts: '123.01' },
+          { type: 'message', user: 'u', text: 'Thingmote 1: hello', ts: '123.01' },
           { type: 'message', user: 'other', text: 'invalid', ts: '123.03' },
           { type: 'message', user: 'u', bot_id: 'bot', text: 'invalid', ts: '123.04' }
         ]
@@ -1123,7 +1123,7 @@ test('Teams, Outlook, Telegram and Slack use only the configured recipient and s
         value: ['other', c.EMAIL].map(address => ({
           id: 'x',
           receivedDateTime: new Date().toISOString(),
-          subject: 'Agora 1',
+          subject: 'Thingmote 1',
           from: { emailAddress: { address } },
           body: { content: 'hello' }
         }))
@@ -1134,7 +1134,7 @@ test('Teams, Outlook, Telegram and Slack use only the configured recipient and s
         createdDateTime: new Date().toISOString(),
         from: { user: { id } },
         messageType: 'message',
-        body: { contentType: 'html', content: '<p>Agora 1: hello</p>' }
+        body: { contentType: 'html', content: '<p>Thingmote 1: hello</p>' }
       }))
     })
   })
@@ -1147,7 +1147,7 @@ test('Teams, Outlook, Telegram and Slack use only the configured recipient and s
     const messages = await p.read(c, { team: 1 }, signal)
     assert.deepEqual(
       messages.filter(m => m.text).map(m => m.text),
-      ['Agora 1: hello']
+      ['Thingmote 1: hello']
     )
   }
   assert(calls.every(([, o]) => o.redirect === 'error'))

@@ -43,10 +43,10 @@ function createRouter(hub) {
     try {
       requireThat(req.headers.host === host, 'Use the printed loopback address')
       req.url = pathOf(req)
-      const expected = req.headers['x-agora-instance']
+      const expected = req.headers['x-thingmote-instance']
       requireThat(
         expected === undefined || expected === instance,
-        'Wrong Agora workspace. Check the installation folder and AGORA_PORT.'
+        'Wrong Thingmote workspace. Check the installation folder and THINGMOTE_PORT.'
       )
       const change = req.url.match(/^\/teams\/(\d+)\/models\/(\d+)$/)
       if (change) {
@@ -200,7 +200,7 @@ function createRouter(hub) {
       if (req.method === 'GET' && req.url === '/benchmark/status') return send(hub.bench() || { status: 'ready' })
       if (req.method === 'GET' && /^\/benchmark\/(game|report)\/\d+$/.test(req.url)) {
         const id = Number(req.url.split('/').at(-1)),
-          report = JSON.parse(fs.readFileSync(pathLib.join(data, 'Agora-run-' + id + '.json'), 'utf8'))
+          report = JSON.parse(fs.readFileSync(pathLib.join(data, 'Thingmote-run-' + id + '.json'), 'utf8'))
         if (req.url.includes('/report/')) return send(report)
         requireThat(report.status === 'passed', 'No verified build')
         const html = fs.readFileSync(pathLib.join(data, 'Tideglass-' + id + '.html'), 'utf8')
@@ -252,8 +252,8 @@ function createRouter(hub) {
           })
           return res.end(asset)
         }
-        if (req.url === '/Agora.html') return send(pages.sizing, 200, true)
-        if (req.url === '/Agora-Team.html') return send(pages.lab, 200, true)
+        if (req.url === '/Thingmote.html') return send(pages.sizing, 200, true)
+        if (req.url === '/Thingmote-Team.html') return send(pages.lab, 200, true)
         if (req.url === '/')
           return send(
             pages.home.replace('</html>', () => pages.smokeUI + '</html>'),

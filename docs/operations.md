@@ -6,23 +6,21 @@
 
 All application data is stored in `data/` inside the installation folder. Treat the directory as private. The app is intended for a trusted, single-user machine. It has no general account or tenant isolation. Keep it bound to loopback. Do not publish the service or the inference API directly on a network. The local runtime does not provide remote authentication.
 
-Version 0.1 kept these files beside `agora.cjs`. The first command after an upgrade moves them into `data/`. It stops without moving anything while a service from the old layout is running, or when a file exists in both places.
-
 | Path in `data/` | Purpose |
 |---|---|
-| agora.models.json | Provider names and URLs plus assignment rules. No secret values are needed in this file. |
-| agora.plugins.json | Enabled chat channels, message IDs, polling offsets and pending deliveries |
-| Agora-teams.json, Agora-state.json, Agora-team-N.json | Team index, legacy state and per-team state. Includes saved team settings, library, messages and simulator tickets. |
-| Agora-chat-N.json | Orchestrator conversations for team N |
+| thingmote.models.json | Provider names and URLs plus assignment rules. No secret values are needed in this file. |
+| thingmote.plugins.json | Enabled chat channels, message IDs, polling offsets and pending deliveries |
+| Thingmote-teams.json, Thingmote-team-N.json | Team index and per-team state. Includes saved team settings, library, messages and simulator tickets. |
+| Thingmote-chat-N.json | Orchestrator conversations for team N |
 | projects/index.json | Project briefs, criteria, status, team assignment and history |
 | projects/N/journal.json | Live roster, session assignments, ticket records, question/answer history and digests |
 | projects/N/tests.json | Approved acceptance tests for project N. See [formats](formats.md#session-files). |
 | projects/N/artifacts/S/vV.html | Source for project N, session S, version V |
 | projects/N/history/*.json.gz | Compressed session and project history |
 | library/team-N/ | Generated Markdown, manifest and per-agent skill references |
-| .agora-models/ | Downloaded catalog model weights and the inference runtime |
-| .agora-runtime.lock | The running service for this workspace |
-| Agora-run-N.json, Tideglass-N.html | Original controlled experiment reports and releases |
+| .thingmote-models/ | Downloaded catalog model weights and the inference runtime |
+| .thingmote-runtime.lock | The running service for this workspace |
+| Thingmote-run-N.json, Tideglass-N.html | Original controlled experiment reports and releases |
 
 Browser local storage keeps the theme, selected controls and workspace arrangement. Keep the same host and port for the same browser preferences. [Contributing](../.github/CONTRIBUTING.md#find-the-right-code) maps the source folders.
 
@@ -59,7 +57,7 @@ If a ballot is invalid twice the session stops. The round stays incomplete, even
 
 Run `node --run test` from the repository root or use the full test command in [Contributing](../.github/CONTRIBUTING.md#run-a-clean-checkout). The suite uses temporary workspaces and local fixture providers. Install a supported browser for executable testing. No downloaded model weights are required.
 
-Run `node agora.cjs audit 4` to inspect project 4. Replace 4 with the project ID. A journal must already exist in the same directory. For a private machine-readable report, redirect stdout to a file in a location you control. The audit checks sequential event IDs, parseable times, eligible voter count under the saved policy, unique identities, full participation on closed decisions, consistent question and vote association, majority arithmetic and candidate digests. Pending rounds appear under incomplete. A running session can therefore have an incomplete round without a failure. For each completed round, dispatchMilliseconds measures the interval between the first and last Considering records. allDispatchedBeforeFirstBallot checks event order. Neither value measures the number of simultaneous inference slots. The audit checks structural consistency. It does not prove the truth of an answer, the origin of a response, the absence of tampering, or functional correctness of source code.
+Run `node thingmote.cjs audit 4` to inspect project 4. Replace 4 with the project ID. A journal must already exist in the same directory. For a private machine-readable report, redirect stdout to a file in a location you control. The audit checks sequential event IDs, parseable times, eligible voter count under the saved policy, unique identities, full participation on closed decisions, consistent question and vote association, majority arithmetic and candidate digests. Pending rounds appear under incomplete. A running session can therefore have an incomplete round without a failure. For each completed round, dispatchMilliseconds measures the interval between the first and last Considering records. allDispatchedBeforeFirstBallot checks event order. Neither value measures the number of simultaneous inference slots. The audit checks structural consistency. It does not prove the truth of an answer, the origin of a response, the absence of tampering, or functional correctness of source code.
 
 ### Troubleshooting
 
@@ -74,7 +72,7 @@ Run `node agora.cjs audit 4` to inspect project 4. Replace 4 with the project ID
 | The model declines a reasonable proposal | Read the actual wording and reasons. Distinguish missing requirements from ambiguity about workflow. Change the question only for a justified correction. Preserve prior votes and label the changed run. Do not count retries as independent confirmations. |
 | The output ends mid-file | Check context and token limits. Shorten the specification, use a server with a longer context or select a stronger model. Do not accept missing source silently. |
 | Model too slow | Measure completion speed and prompt length. One inference slot serializes 21 requests. For a local server with parallel generation, choose a slot count that fits available memory while retaining enough context per slot. Check actual provider timings for overlapping generation. More slots do not guarantee a shorter round. Share a prompt prefix for caching. Do not hide elapsed time with a prerecorded replay. |
-| Work stops after restarting | Open the project and choose Resume activity or run `node agora.cjs recover PROJECT`. Older journals without checkpoints require a new session. [Recovery details](decisions-and-recovery.md) |
+| Work stops after restarting | Open the project and choose Resume activity or run `node thingmote.cjs recover PROJECT`. Older journals without checkpoints require a new session. [Recovery details](decisions-and-recovery.md) |
 | Approved candidate has defects | Preserve the exact hash and describe the defect. Use a correction request. Keep the project active until a human or independent test confirms it. |
 | Votes appear to agree too often | Inspect shared evidence and model identities. Try a different provider for QA and an independently developed test suite. Consensus alone cannot estimate model accuracy. |
 | No project movement on the map | Enter the project through Projects rather than a team-only URL. Check that the project is active and that the selected URL includes its numeric project ID. Use the Team activity chain to inspect events shorter than the poll interval. |
@@ -83,42 +81,42 @@ Run `node agora.cjs audit 4` to inspect project 4. Replace 4 with the project ID
 
 ## Headless operation and waiting states
 
-Start the loopback service in the application directory with `node agora.cjs serve`. Use a second terminal in that directory. The browser and CLI share the service and its admission, approval and voting rules. The server must remain running. Create a team from the supplied editable example. Change the name for subsequent teams. Agent order defines agent IDs, starting at 1. Group member numbers refer to those IDs. The orchestrator is reserved automatically. A validation failure during creation can leave a draft in Team Hub.
+Start the loopback service in the application directory with `node thingmote.cjs serve`. Use a second terminal in that directory. The browser and CLI share the service and its admission, approval and voting rules. The server must remain running. Create a team from the supplied editable example. Change the name for subsequent teams. Agent order defines agent IDs, starting at 1. Group member numbers refer to those IDs. The orchestrator is reserved automatically. A validation failure during creation can leave a draft in Team Hub.
 
 ```sh
-node agora.cjs team-new examples/team.example.json
-node agora.cjs teams
+node thingmote.cjs team-new examples/team.example.json
+node thingmote.cjs teams
 ```
 
 The first team in an empty workspace has ID 0. Use the ID printed by `teams` below. These commands assume a [registered provider](operator-guide.md#setup-checklist) named `lab`. Use the exact model ID returned by `models`.
 
 ```sh
-node agora.cjs models
-node agora.cjs bind lab MODEL_ID TEAM_ID
-node agora.cjs agents TEAM_ID
-node agora.cjs chat TEAM_ID "Build a standalone interval timer with start, pause and reset."
+node thingmote.cjs models
+node thingmote.cjs bind lab MODEL_ID TEAM_ID
+node thingmote.cjs agents TEAM_ID
+node thingmote.cjs chat TEAM_ID "Build a standalone interval timer with start, pause and reset."
 ```
 
 Read the proposed action. If it matches the brief, use the returned approval token. Use the project ID from `projects` for `status`.
 
 ```sh
-node agora.cjs apply TEAM_ID TOKEN
-node agora.cjs projects
-node agora.cjs status PROJECT_ID
+node thingmote.cjs apply TEAM_ID TOKEN
+node thingmote.cjs projects
+node thingmote.cjs status PROJECT_ID
 ```
 
-Use `reject` in place of `apply` to decline it. For project-specific chat, append the project ID to both chat and apply commands. Alternatively create an explicit brief with `node agora.cjs project-new TEAM_ID Timer "Build a standalone interval timer" "Show seconds and reset"` and start the returned ID with `node agora.cjs run PROJECT_ID`.
+Use `reject` in place of `apply` to decline it. For project-specific chat, append the project ID to both chat and apply commands. Alternatively create an explicit brief with `node thingmote.cjs project-new TEAM_ID Timer "Build a standalone interval timer" "Show seconds and reset"` and start the returned ID with `node thingmote.cjs run PROJECT_ID`.
 
 **Waiting for input** means an agent has an outstanding dependency. In the live journal, states maps voter IDs to a status, reason and waitingFor list. Numeric entries identify agents. Zero indicates coordination or the decision barrier. Agents awaiting a Planner, design, tests, code or review update automatically. Each ballot temporarily supersedes normal work. A completed voter waits for the team outcome. When a session ends, the roster returns to idle. Blocked is a session outcome.
 
-A non-voting model can explicitly request operator input by returning only `WAIT_FOR_INPUT Which time zone should the timer use?`. The request appears in the chain, task board and CLI status. Answer the shown request ID with `node agora.cjs answer 1 12 "Use UTC"` or the Answer button. A pending answer can be used once. The model resumes with the clarification. Later requests in that session receive the clarified objective. Two follow-ups are permitted per model assignment before blocking. Concurrent independent requests can finish. Voting waits for both outputs. No reply is inferred from silence. Use `node agora.cjs stop 1` to cancel. Restarting the service interrupts outstanding requests. The journal preserves their history. A new session does not resume the old model call.
+A non-voting model can explicitly request operator input by returning only `WAIT_FOR_INPUT Which time zone should the timer use?`. The request appears in the chain, task board and CLI status. Answer the shown request ID with `node thingmote.cjs answer 1 12 "Use UTC"` or the Answer button. A pending answer can be used once. The model resumes with the clarification. Later requests in that session receive the clarified objective. Two follow-ups are permitted per model assignment before blocking. Concurrent independent requests can finish. Voting waits for both outputs. No reply is inferred from silence. Use `node thingmote.cjs stop 1` to cancel. Restarting the service interrupts outstanding requests. The journal preserves their history. A new session does not resume the old model call.
 
 ### Library and storage
 
 ```sh
-node agora.cjs publish 1 review.md skill
-node agora.cjs library 1
-node agora.cjs assign-skill 1 review.md '{"agents":[1],"groups":[],"roles":["Tester"]}'
+node thingmote.cjs publish 1 review.md skill
+node thingmote.cjs library 1
+node thingmote.cjs assign-skill 1 review.md '{"agents":[1],"groups":[],"roles":["Tester"]}'
 ```
 
 Use a complete JSON target set. Agent targets refer to persistent member identifiers, which may differ from display numbers after roster edits. The setup API and library interface use the same target lists. The library in the team index is authoritative. The service generates a manifest, published Markdown in shared and per-agent references in agents/A01/skills.json under library/team-1. The manifest maps storage names to original document names and authors. Use publish or the library UI to make changes. Direct edits to generated files can be overwritten. Assignments organize the references. They do not grant models filesystem access.
@@ -128,13 +126,13 @@ On service startup, older project indexes, journals and source folders move into
 ### History and deletion
 
 ```sh
-node agora.cjs history 1
-node agora.cjs history 1 session-1
-node agora.cjs finish 1
-node agora.cjs archive 1
-node agora.cjs continue 1
+node thingmote.cjs history 1
+node thingmote.cjs history 1 session-1
+node thingmote.cjs finish 1
+node thingmote.cjs archive 1
+node thingmote.cjs continue 1
 ```
 
 Use the keys returned by history. Each ended live run, including a blocked or stopped attempt, creates a gzip JSON snapshot. Finish and archive create additional snapshots keyed by project revision. Each snapshot includes the project, full available journal, timestamps, votes, ticket state and per-agent counts of ballots, submissions, reviews and approved work. Counts do not measure correctness. Source files remain separately stored and referenced by digest. A project without a development run can have a null journal. Normal replay uses the retained journal. Continuing leaves prior compressed snapshots unchanged. This is a local record, not a signed or off-machine backup.
 
-Explicit deletion with `node agora.cjs delete-project 1 "Exact project name"` removes the project folder including all its history and artifacts. Team-level chat remains. Tombstones preserve ID allocation. Local exports or previously copied files are outside that action.
+Explicit deletion with `node thingmote.cjs delete-project 1 "Exact project name"` removes the project folder including all its history and artifacts. Team-level chat remains. Tombstones preserve ID allocation. Local exports or previously copied files are outside that action.

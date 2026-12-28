@@ -21,7 +21,7 @@ const dir = path.resolve(__dirname, '../../runs/review', label) + path.sep
 if (!verify) fs.mkdirSync(dir, { recursive: true })
 const url = 'http://127.0.0.1:' + port
 const begin = Date.now()
-const token = process.env.AGORA_REVIEW_TOKEN || 'local'
+const token = process.env.THINGMOTE_REVIEW_TOKEN || 'local'
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const logname = dir + 'events.log'
 function note(s) {

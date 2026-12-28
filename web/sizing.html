@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
-    Agora · Majority lab
+    Thingmote · Majority lab
   </title>
   <style>
     * {
@@ -286,7 +286,7 @@
     }
   </style>
   <style>
-    .agora-mark {
+    .thingmote-mark {
       display: inline-block;
       position: relative;
       width: 32px;
@@ -295,7 +295,7 @@
       flex: none;
       margin-right: 8px;
     }
-    .agora-mark img {
+    .thingmote-mark img {
       position: absolute;
       width: 100%;
       height: 100%;
@@ -303,7 +303,7 @@
       left: 0;
       top: 0;
     }
-    .agora-mark.moving img {
+    .thingmote-mark.moving img {
       width: 158%;
       height: 158%;
       left: -29%;
@@ -316,15 +316,16 @@
   </style>
   <header>
     <strong
-      ><span class="agora-mark" aria-hidden="true"><img alt="" width="32" height="32" /></span>AGORA / 01</strong
+      ><span class="thingmote-mark" aria-hidden="true"><img alt="" width="32" height="32" /></span>THINGMOTE /
+      01</strong
     >
     <div class="flex">
       <button id="reset">21 independent</button><button id="shared">Shared errors</button
       ><button id="attack">Coordinated attack</button>
     </div>
-    <div><a style="color: inherit" href="Agora-Team.html">Team lab ↗</a> <button id="switchMode"></button></div>
+    <div><a style="color: inherit" href="Thingmote-Team.html">Team lab ↗</a> <button id="switchMode"></button></div>
   </header>
-  <!--AGORA_BRAND-->
+  <!--THINGMOTE_BRAND-->
   <h1>How many votes are enough?</h1>
   <p>One binary decision per task. Every agent votes. The side with more votes wins.</p>
   <div class="grid">
@@ -748,7 +749,7 @@
           { type: 'text/csv' }
         )
       )
-      a.download = 'agora-' + c.model + '.csv'
+      a.download = 'thingmote-' + c.model + '.csv'
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     }
@@ -779,14 +780,14 @@
       let b = document.getElementById('switchMode'),
         d = matchMedia('(prefers-color-scheme: dark)').matches
       try {
-        let a = localStorage.getItem('agora-theme')
+        let a = localStorage.getItem('thingmote-theme')
         if (a) d = a === 'dark'
       } catch {}
       function set() {
         document.documentElement.classList.toggle('dark', d)
         b.textContent = d ? '☀ Light' : '☾ Dark'
         try {
-          localStorage.setItem('agora-theme', d ? 'dark' : 'light')
+          localStorage.setItem('thingmote-theme', d ? 'dark' : 'light')
         } catch {}
       }
       b.onclick = () => {

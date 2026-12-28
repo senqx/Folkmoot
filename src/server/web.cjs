@@ -7,10 +7,11 @@ function requireThat(ok, why = 'Invalid input') {
 // malformed body or a defect must not send paths or internals to the browser.
 function failure(e) {
   if (e?.syscall || typeof e?.errno === 'number')
-    return e.code === 'ENOENT' ? [404, 'Not found'] : [500, 'Storage error. Check the Agora terminal.']
+    return e.code === 'ENOENT' ? [404, 'Not found'] : [500, 'Storage error. Check the Thingmote terminal.']
   if (e instanceof SyntaxError) return [400, 'Malformed JSON']
   if (e instanceof TypeError || e instanceof RangeError) return [400, 'Invalid request']
-  if (!(e instanceof Error) || e instanceof ReferenceError) return [500, 'Internal error. Check the Agora terminal.']
+  if (!(e instanceof Error) || e instanceof ReferenceError)
+    return [500, 'Internal error. Check the Thingmote terminal.']
   return [400, e.message]
 }
 function reject(res, e) {

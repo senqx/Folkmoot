@@ -10,7 +10,7 @@ function markdownFiles(folder) {
   return fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(folder, entry.name)
     if (entry.isDirectory())
-      return ignored.has(entry.name) || entry.name.startsWith('agora-test-') ? [] : markdownFiles(file)
+      return ignored.has(entry.name) || entry.name.startsWith('thingmote-test-') ? [] : markdownFiles(file)
     return entry.name.endsWith('.md') ? [file] : []
   })
 }

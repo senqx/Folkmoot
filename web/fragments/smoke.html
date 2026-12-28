@@ -105,7 +105,7 @@
                   : 'Install & start'
           const info = [(p.size / 1e9).toFixed(1) + ' GB', p.quantization, p.ram + ' GB RAM suggested']
           if (p.installed) info.push('Installed')
-          // Agora uses a GPU automatically when it finds one.
+          // Thingmote uses a GPU automatically when it finds one.
           if (p.loaded)
             info.push(
               p.gpuLayers ? 'GPU · ' + (p.device ? p.device + ' · ' : '') + p.gpuLayers + ' layers' : 'CPU active'
@@ -403,8 +403,8 @@
         const s = r.team
         result =
           '<p class=notice><strong>' +
-          'Agora accuracy · ' +
-          (r.agoraAccuracy ?? s.percent) +
+          'Thingmote accuracy · ' +
+          (r.thingmoteAccuracy ?? s.percent) +
           '% · ' +
           s.matches +
           '/' +

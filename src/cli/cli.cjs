@@ -60,20 +60,22 @@ const commands = {
     fs.accessSync(data, fs.constants.W_OK)
     const cfg = load()
     const port = dashboardPort()
-    console.log('Dashboard files and writable workspace OK. Open http://127.0.0.1:' + port + '/ after starting Agora.')
+    console.log(
+      'Dashboard files and writable workspace OK. Open http://127.0.0.1:' + port + '/ after starting Thingmote.'
+    )
     const found = require('../browser/checks.cjs').browser()
     console.log(
       found
         ? 'Browser detected for automated checks.'
-        : 'Browser checks require Firefox, Chrome, Chromium or Edge. Set AGORA_BROWSER to the executable path.'
+        : 'Browser checks require Firefox, Chrome, Chromium or Edge. Set THINGMOTE_BROWSER to the executable path.'
     )
-    if (process.env.AGORA_BROWSER && found !== process.env.AGORA_BROWSER)
-      console.log('AGORA_BROWSER is set but is not an absolute path to an executable file. It is not in use.')
+    if (process.env.THINGMOTE_BROWSER && found !== process.env.THINGMOTE_BROWSER)
+      console.log('THINGMOTE_BROWSER is set but is not an absolute path to an executable file. It is not in use.')
     console.log(
       cfg.providers.length +
         ' registered providers. ' +
         (cfg.providers.length
-          ? 'Run node agora.cjs models to check connections.'
+          ? 'Run node thingmote.cjs models to check connections.'
           : 'Open Models to connect your first model.')
     )
     return
@@ -418,7 +420,7 @@ const commands = {
 async function main(argv) {
   const command = parse(argv)
   if (!command) return
-  require('../storage/layout.cjs').moveLegacyData()
+  fs.mkdirSync(data, { recursive: true })
   const {
     op,
     values: [a, b, c, d],
@@ -527,7 +529,7 @@ async function monitor(service, op, project, json) {
           if (last?.questions.some(old => old.id === q.id)) continue
           console.log('Request ' + q.id + ' · ' + line(q.text))
           for (const option of q.options || []) console.log('  ' + line(option))
-          console.log('  node agora.cjs answer ' + project + ' ' + q.id + ' "Your reply"')
+          console.log('  node thingmote.cjs answer ' + project + ' ' + q.id + ' "Your reply"')
         }
       }
       last = { ...frame, update }

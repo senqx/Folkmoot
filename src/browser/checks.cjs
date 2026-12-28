@@ -12,7 +12,7 @@ const hash = s => createHash('sha256').update(s).digest('hex')
 const harness = require('./injected/harness.cjs')
 // Each scenario starts from a fresh load. For the same action sequence and
 // observable, deterministic expectations cannot disagree across cases.
-// load is an action. state, near and schema read window.agora (see src/workflow/scenarios.cjs).
+// load is an action. state, near and schema read window.thingmote (see src/workflow/scenarios.cjs).
 function consistent(suite) {
   const expected = new Map(),
     states = new Map()
@@ -106,11 +106,11 @@ function parse(source) {
         visible: row.length === 3 && typeof v === 'boolean',
         count: row.length === 3 && Number.isInteger(v) && v >= 0,
         attr: row.length === 4 && str(v) && str(w),
-        // Contract steps. The page exposes window.agora.load(object) and window.agora.state().
-        load: row.length === 3 && sel === 'agora' && isObject(json(v, 2000)),
+        // Contract steps. The page exposes window.thingmote.load(object) and window.thingmote.state().
+        load: row.length === 3 && sel === 'thingmote' && isObject(json(v, 2000)),
         state: row.length === 3 && v !== undefined,
         near: row.length === 4 && Number.isFinite(v) && v >= 0 && Number.isFinite(w),
-        schema: row.length === 3 && sel === 'agora' && isObject(json(v, 8000))
+        schema: row.length === 3 && sel === 'thingmote' && isObject(json(v, 8000))
       }
       check(
         typeof op === 'string' && valid[op] === true,
@@ -124,7 +124,7 @@ function parse(source) {
 }
 function browser() {
   const options = [
-    process.env.AGORA_BROWSER,
+    process.env.THINGMOTE_BROWSER,
     ...['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'].flatMap(k =>
       process.env[k]
         ? [
@@ -160,9 +160,9 @@ function browser() {
 }
 async function run(source, html, signal, options = {}) {
   const suite = parse(source),
-    exe = browser() || options.legacyBrowser
+    exe = browser()
   if (!exe)
-    throw Object.assign(Error('Set AGORA_BROWSER to the absolute path of Firefox, Chrome, Chromium or Edge.'), {
+    throw Object.assign(Error('Set THINGMOTE_BROWSER to the absolute path of Firefox, Chrome, Chromium or Edge.'), {
       code: 'BROWSER_UNAVAILABLE'
     })
   // A headless browser may exit before all frame messages arrive. Retry only
@@ -191,7 +191,7 @@ async function run(source, html, signal, options = {}) {
 }
 async function executeSuite(exe, suite, html, signal, [width, height] = [1024, 720], retry = false) {
   if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= 4096)) throw Error('Invalid viewport')
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agora-check-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thingmote-check-'))
   try {
     const keys = suite.map(() => randomUUID())
     const csp =

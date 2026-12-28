@@ -2,68 +2,68 @@
 
 [Benchmarks](../../README.md#benchmarks) · [CLI](../../docs/cli.md) · [Formats](../../docs/formats.md) · [Model bridge](../../docs/models.md)
 
-Measure how a team builds and corrects one game, using the [project](project.json), [seven briefs](team.json), the [acceptance tests](tests.json) that every condition receives, and [ten private browser checks](score.cjs) that the team never sees. The orchestrator is separate. Supplying the same acceptance tests to every condition fixes the page interface, so the scorer can drive any version through `window.agora`, and the user approval step is skipped.
+Measure how a team builds and corrects one game, using the [project](project.json), [seven briefs](team.json), the [acceptance tests](tests.json) that every condition receives, and [ten private browser checks](score.cjs) that the team never sees. The orchestrator is separate. Supplying the same acceptance tests to every condition fixes the page interface, so the scorer can drive any version through `window.thingmote`, and the user approval step is skipped.
 
 ## Prepare a clean installation
 
 Use a dedicated checkout for each condition. Pin the same commit on all of them. Install Git, Node.js 24, Firefox, Chrome or Edge, and the authenticated Codex and Claude Code CLIs. In PowerShell 7, use the following commands. Run each terminal from the same checkout.
 
 ```powershell
-git clone https://github.com/senqx/Agora.git Agora-mixed
-cd Agora-mixed
+git clone https://github.com/senqx/Thingmote.git Thingmote-mixed
+cd Thingmote-mixed
 git rev-parse HEAD
 node --version
 codex --version
 claude --version
 npm ci --ignore-scripts
-node agora.cjs doctor
+node thingmote.cjs doctor
 ```
 
-Check the browser path. Set `AGORA_BROWSER` to the full executable path in the server and scoring terminals if detection fails. The bridge invokes native executables directly. On Windows check `Get-Command codex,claude -All` if you have only shell wrappers. Confirm model access in each provider first. Use approved accounts and data. The bridge sends prompts and project content to providers. Calls can incur charges.
+Check the browser path. Set `THINGMOTE_BROWSER` to the full executable path in the server and scoring terminals if detection fails. The bridge invokes native executables directly. On Windows check `Get-Command codex,claude -All` if you have only shell wrappers. Confirm model access in each provider first. Use approved accounts and data. The bridge sends prompts and project content to providers. Calls can incur charges.
 
 ## Connect without starting development
 
 1. In terminal A, substitute exact model IDs available to your accounts. Leave this process running. The sample adapter requests low effort.
 
 ```powershell
-$env:AGORA_CODEX_MODEL = 'GPT_MODEL_ID'
-$env:AGORA_CLAUDE_MODEL = 'CLAUDE_MODEL_ID'
-node agora.cjs bridge examples/cli-adapter.cjs 11888
+$env:THINGMOTE_CODEX_MODEL = 'GPT_MODEL_ID'
+$env:THINGMOTE_CLAUDE_MODEL = 'CLAUDE_MODEL_ID'
+node thingmote.cjs bridge examples/cli-adapter.cjs 11888
 ```
 
 2. In terminal B, register the bridge, set the default and host the workspace. Listing configured IDs does not verify inference access.
 
 ```powershell
-node agora.cjs add cli http://127.0.0.1:11888/v1
-node agora.cjs models
-node agora.cjs bind cli GPT_MODEL_ID
-$env:AGORA_MODEL_SLOTS = '2'
-node agora.cjs serve
+node thingmote.cjs add cli http://127.0.0.1:11888/v1
+node thingmote.cjs models
+node thingmote.cjs bind cli GPT_MODEL_ID
+$env:THINGMOTE_MODEL_SLOTS = '2'
+node thingmote.cjs serve
 ```
 
 3. In terminal C, create the roster, the project and its acceptance tests. Use the returned team and project IDs if they differ. For a mixed team, give three seats the Claude model. For the GPT-only team omit the foreach line.
 
 ```powershell
-node agora.cjs team-new benchmarks/ember/team.json
+node thingmote.cjs team-new benchmarks/ember/team.json
 $t = 0
-foreach ($seat in 'A02','A04','A06') { node agora.cjs bind cli CLAUDE_MODEL_ID $t $seat }
-node agora.cjs agents $t
+foreach ($seat in 'A02','A04','A06') { node thingmote.cjs bind cli CLAUDE_MODEL_ID $t $seat }
+node thingmote.cjs agents $t
 $p = Get-Content -Raw benchmarks/ember/project.json | ConvertFrom-Json
-node agora.cjs project-new $t $p.name $p.brief $p.criteria
-node agora.cjs projects
+node thingmote.cjs project-new $t $p.name $p.brief $p.criteria
+node thingmote.cjs projects
 $id = 1
-node agora.cjs tests $id benchmarks/ember/tests.json
+node thingmote.cjs tests $id benchmarks/ember/tests.json
 ```
 
 Check the bindings, the project ID and the acceptance tests. **Stop here until ready to spend inference time.**
 
 ## Start and monitor
 
-Open [Agora](http://127.0.0.1:4317) and use Workspace or Tasks. Record the start time. Keep both servers running.
+Open [Thingmote](http://127.0.0.1:4317) and use Workspace or Tasks. Record the start time. Keep both servers running.
 
 ```powershell
-node agora.cjs run $id
-node agora.cjs watch $id
+node thingmote.cjs run $id
+node thingmote.cjs watch $id
 ```
 
 Record questions and time waiting separately. A blocked run is a result. Do not silently supply fixes or reveal scores. If interrupted, consult [recovery](../../docs/decisions-and-recovery.md).
@@ -74,16 +74,16 @@ Use the actual session directory. For a first session it is usually 1. Score eve
 
 ```powershell
 $out = New-Item -ItemType Directory ../mixed-results
-node agora.cjs audit $id > "$out/audit.txt"
-node agora.cjs disputes $id --json > "$out/disputes.json"
-node agora.cjs status $id --json > "$out/status.json"
-node agora.cjs export $id "$out/activity.agora.json"
+node thingmote.cjs audit $id > "$out/audit.txt"
+node thingmote.cjs disputes $id --json > "$out/disputes.json"
+node thingmote.cjs status $id --json > "$out/status.json"
+node thingmote.cjs export $id "$out/activity.thingmote.json"
 $files = Get-ChildItem "data/projects/$id/artifacts/1/v*.html" | Sort-Object { [int]$_.BaseName.Substring(1) }
 node benchmarks/ember/score.cjs @($files.FullName) > "$out/scores.json"
 Get-Content -Raw "$out/scores.json" | ConvertFrom-Json | Format-Table file,passed,total
 ```
 
-The scorer accepts any standalone HTML path. Its checks load a board through `window.agora.load` and read `window.agora.state()`, `#message`, `#new` and `#theme` as [tests.json](tests.json) defines them. A version that does not implement that interface fails the affected checks. Inspect each failure before comparing results.
+The scorer accepts any standalone HTML path. Its checks load a board through `window.thingmote.load` and read `window.thingmote.state()`, `#message`, `#new` and `#theme` as [tests.json](tests.json) defines them. A version that does not implement that interface fails the affected checks. Inspect each failure before comparing results.
 
 ## Compare
 

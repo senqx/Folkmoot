@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
-    Tideglass · Agora demo
+    Tideglass · Thingmote demo
   </title>
   <style>
     * {
@@ -345,7 +345,7 @@
   </style>
   <header>
     <nav>
-      <img id="logo" alt="" /><b>Agora</b><a href="/">‹ &nbsp; Team Hub</a><button id="theme" class="push"></button>
+      <img id="logo" alt="" /><b>Thingmote</b><a href="/">‹ &nbsp; Team Hub</a><button id="theme" class="push"></button>
     </nav>
   </header>
   <main>
@@ -626,12 +626,12 @@
     function mode(d) {
       document.documentElement.classList.toggle('dark', d)
       $('theme').textContent = d ? '☼ Light' : '☾ Dark'
-      $('logo').src = '/Agora-Iris-17-' + (d ? 'dark' : 'light') + '.svg'
-      localStorage.setItem('agora-theme', d ? 'dark' : 'light')
+      $('logo').src = '/Thingmote-Iris-17-' + (d ? 'dark' : 'light') + '.svg'
+      localStorage.setItem('thingmote-theme', d ? 'dark' : 'light')
     }
     mode(
-      localStorage.getItem('agora-theme')
-        ? localStorage.getItem('agora-theme') === 'dark'
+      localStorage.getItem('thingmote-theme')
+        ? localStorage.getItem('thingmote-theme') === 'dark'
         : matchMedia('(prefers-color-scheme:dark)').matches
     )
     $('theme').onclick = () => mode(!document.documentElement.classList.contains('dark'))
@@ -749,7 +749,7 @@
         $('app').innerHTML =
           '<section class="intro"><div class="row">' +
           [1, 4, 8, 15, 21].map(id => portrait({ id })).join('') +
-          '</div><div class="tag">Guided demo · About 4 minutes</div><h1>Build a game with Agora</h1><p>Follow a new team from its first brief to a playable tile puzzle. Watch reviewers catch a deliberate scoring bug, send it back and check the fix.</p><div class="controls">' +
+          '</div><div class="tag">Guided demo · About 4 minutes</div><h1>Build a game with Thingmote</h1><p>Follow a new team from its first brief to a playable tile puzzle. Watch reviewers catch a deliberate scoring bug, send it back and check the fix.</p><div class="controls">' +
           start() +
           '</div><div class="sub">Each run creates a new Tideglass team in your hub.</div></section>'
         return

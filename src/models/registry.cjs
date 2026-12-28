@@ -3,7 +3,7 @@
 const fs = require('node:fs'),
   path = require('node:path')
 const { data } = require('../paths.cjs')
-const config = path.join(data, 'agora.models.json')
+const config = path.join(data, 'thingmote.models.json')
 function load() {
   return fs.existsSync(config)
     ? JSON.parse(fs.readFileSync(config, 'utf8').replace(/^\uFEFF/, ''))
@@ -47,7 +47,7 @@ function resolve(team, actor, c = load()) {
   throw Error('No model assigned for ' + candidates[0] + '. Set a default binding first.')
 }
 function auth(provider) {
-  return process.env['AGORA_TOKEN_' + provider.toUpperCase()] || ''
+  return process.env['THINGMOTE_TOKEN_' + provider.toUpperCase()] || ''
 }
 async function models(p) {
   const key = auth(p.name)
@@ -63,7 +63,7 @@ async function models(p) {
 }
 // Every file a portable copy of the installation needs, relative to the installation root.
 const runtime = [
-  'agora.cjs',
+  'thingmote.cjs',
   'package.json',
   'src/browser/checks.cjs',
   'src/browser/evidence.cjs',
@@ -91,7 +91,6 @@ const runtime = [
   'src/storage/activity.cjs',
   'src/storage/audit.cjs',
   'src/storage/handoff.cjs',
-  'src/storage/layout.cjs',
   'src/storage/recovery.cjs',
   'src/storage/storage.cjs',
   'src/team/assignments.cjs',
@@ -112,7 +111,7 @@ const runtime = [
   ...['review', 'sizing', 'team-hub', 'team-lab', 'workspace'].map(name => 'web/' + name + '.html'),
   ...['brand', 'orchestrator', 'shared', 'smoke'].map(name => 'web/fragments/' + name + '.html'),
   ...['Iris-17-dark', 'Iris-17-light', 'Loading-dark', 'Loading-light'].map(
-    name => 'web/assets/Agora-' + name + '.svg'
+    name => 'web/assets/Thingmote-' + name + '.svg'
   ),
   ...[
     'fixtures/bench-engine.js',
@@ -128,13 +127,14 @@ const runtime = [
   'examples/cli-adapter.cjs'
 ]
 function dashboardPort() {
-  const port = Number(process.env.AGORA_PORT || 4317)
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('AGORA_PORT must be between 1024 and 65535.')
+  const port = Number(process.env.THINGMOTE_PORT || 4317)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    throw Error('THINGMOTE_PORT must be between 1024 and 65535.')
   return port
 }
 function workspaceInstance(port) {
-  const file = path.join(data, '.agora-runtime.lock')
-  if (!fs.existsSync(file)) throw Error('Start this workspace first with node agora.cjs serve.')
+  const file = path.join(data, '.thingmote-runtime.lock')
+  if (!fs.existsSync(file)) throw Error('Start this workspace first with node thingmote.cjs serve.')
   let lock
   try {
     lock = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -142,7 +142,7 @@ function workspaceInstance(port) {
     // An unreadable lock is reported below.
   }
   if (!lock?.instance || lock.port !== port)
-    throw Error('Check the workspace folder and AGORA_PORT. Use the same installation in both terminals.')
+    throw Error('Check the workspace folder and THINGMOTE_PORT. Use the same installation in both terminals.')
   return lock.instance
 }
 function connect() {
@@ -151,7 +151,7 @@ function connect() {
   let instance
   return async function service(route, body) {
     instance ??= workspaceInstance(port)
-    const headers = { 'X-Agora-Instance': instance }
+    const headers = { 'X-Thingmote-Instance': instance }
     if (body) Object.assign(headers, { origin: url, 'Content-Type': 'application/json' })
     let r
     try {
@@ -163,13 +163,13 @@ function connect() {
       })
     } catch (e) {
       if (e.cause?.code === 'ECONNREFUSED')
-        throw Error('No Agora server at ' + url + '. Start this workspace with node agora.cjs serve.')
+        throw Error('No Thingmote server at ' + url + '. Start this workspace with node thingmote.cjs serve.')
       throw e
     }
     if (!r.headers.get('content-type')?.includes('application/json'))
-      throw Error('Unexpected response. Check the Agora address and AGORA_PORT.')
+      throw Error('Unexpected response. Check the Thingmote address and THINGMOTE_PORT.')
     const result = await r.json()
-    if (!r.ok) throw Error(result.error || 'Agora returned HTTP ' + r.status)
+    if (!r.ok) throw Error(result.error || 'Thingmote returned HTTP ' + r.status)
     return result
   }
 }

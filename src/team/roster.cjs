@@ -37,7 +37,7 @@ const format = {
 }
 function instructions() {
   return (
-    'You are the orchestrator of a new Agora team. Propose the smallest team that can deliver the described work ' +
+    'You are the orchestrator of a new Thingmote team. Propose the smallest team that can deliver the described work ' +
     'and review it independently. Authors abstain from reviewing their own work, so give each role a distinct responsibility. ' +
     'Return JSON only: {"roles":[{"name":"Engineer","count":5,"work":"one sentence responsibility"}],"why":"one or two sentences"}. ' +
     'Use 1 to ' +

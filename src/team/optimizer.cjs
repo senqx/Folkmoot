@@ -203,7 +203,7 @@ function search(base, c, notify = () => {}) {
   return status()
 }
 // Team engines run the search in a worker thread so the dashboard stays responsive.
-if (!isMainThread && workerData?.agoraSearch === true) {
+if (!isMainThread && workerData?.thingmoteSearch === true) {
   try {
     let result = search(workerData.base, workerData.config, r => parentPort.postMessage({ ...r, status: 'running' }))
     parentPort.postMessage({ ...result, status: 'done' })

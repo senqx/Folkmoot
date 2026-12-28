@@ -1,18 +1,18 @@
-# Agora command reference
+# Thingmote command reference
 
 [Walkthrough](user-guide.md) · [AI assistants](ai-guide.md) · [Operator guide](operator-guide.md)
 
-Run `node agora.cjs COMMAND` from the installation directory. The command tables match this version’s CLI. Uppercase words are values to replace. Square brackets mark optional arguments. A vertical bar separates alternatives. Quote arguments containing spaces and JSON as a single argument.
+Run `node thingmote.cjs COMMAND` from the installation directory. The command tables match this version’s CLI. Uppercase words are values to replace. Square brackets mark optional arguments. A vertical bar separates alternatives. Quote arguments containing spaces and JSON as a single argument.
 
 ## Discover the installed version
 
 ```sh
-node agora.cjs --version
-node agora.cjs --help
-node agora.cjs help import
-node agora.cjs watch --help
-node agora.cjs --help --json
-node agora.cjs help run --json
+node thingmote.cjs --version
+node thingmote.cjs --help
+node thingmote.cjs help import
+node thingmote.cjs watch --help
+node thingmote.cjs --help --json
+node thingmote.cjs help run --json
 ```
 
 `-V` prints the version and `-h` is short help. Help does not need a running service. JSON help contains the release version and command entries with name, group, usage, description, aliases and a boolean `json` indicating whether `--json` is accepted. Other commands can already emit JSON by default.
@@ -25,7 +25,7 @@ node agora.cjs help run --json
 
 ## Getting started
 
-| Command after `node agora.cjs` | Effect |
+| Command after `node thingmote.cjs` | Effect |
 | --- | --- |
 | `doctor` | Check files, permissions, providers and browser support. |
 | `serve` | Start the local service and Team Hub. |
@@ -39,7 +39,7 @@ node agora.cjs help run --json
 
 ## Teams and projects
 
-| Command after `node agora.cjs` | Effect |
+| Command after `node thingmote.cjs` | Effect |
 | --- | --- |
 | `teams [--json]` | List teams, states and voting seats. |
 | `agents TEAM [--json]` | Show agent roles and assigned models. |
@@ -60,7 +60,7 @@ node agora.cjs help run --json
 
 ## Work and review
 
-| Command after `node agora.cjs` | Effect |
+| Command after `node thingmote.cjs` | Effect |
 | --- | --- |
 | `run PROJECT` | Start a session. The team agrees on acceptance tests with you, then builds, tests and reviews. Use recover to resume an interruption. |
 | `status PROJECT [--json]` | Show progress, model requests, disputes and questions. Pipes receive the full JSON snapshot. |
@@ -77,16 +77,16 @@ node agora.cjs help run --json
 
 ## Recovery and transfer
 
-| Command after `node agora.cjs` | Effect |
+| Command after `node thingmote.cjs` | Effect |
 | --- | --- |
 | `suspend PROJECT` | Save an interruption point and release the running session. |
 | `recover PROJECT` | Verify and resume an interruption with the current team. |
-| `export PROJECT FILE.agora.json [EVENT\|latest]` | Save private activity, including ballots. Choose a saved event or latest for the last verified step. Existing files are protected. Alias `save-activity`. |
-| `import FILE.agora.json [--team NAME]` | Preview a trusted file. Add --team NAME to restore a separate team and project, then use recover. Alias `open-activity`. |
+| `export PROJECT FILE.thingmote.json [EVENT\|latest]` | Save private activity, including ballots. Choose a saved event or latest for the last verified step. Existing files are protected. Alias `save-activity`. |
+| `import FILE.thingmote.json [--team NAME]` | Preview a trusted file. Add --team NAME to restore a separate team and project, then use recover. Alias `open-activity`. |
 
 ## Team resources
 
-| Command after `node agora.cjs` | Effect |
+| Command after `node thingmote.cjs` | Effect |
 | --- | --- |
 | `library TEAM` | List library items and assignments. |
 | `publish TEAM FILE [skill\|note]` | Publish a document or skill. |
@@ -107,23 +107,23 @@ node agora.cjs help run --json
 ### Smoke test variants
 
 ```sh
-node agora.cjs smoke 0
-node agora.cjs smoke 0 assign lab MODEL_ID
-node agora.cjs smoke 0 suggest
-node agora.cjs smoke 0 run cases.json --individual
-node agora.cjs smoke 0 run cases.json --distributed
-node agora.cjs smoke 0 stop
+node thingmote.cjs smoke 0
+node thingmote.cjs smoke 0 assign lab MODEL_ID
+node thingmote.cjs smoke 0 suggest
+node thingmote.cjs smoke 0 run cases.json --individual
+node thingmote.cjs smoke 0 run cases.json --distributed
+node thingmote.cjs smoke 0 stop
 ```
 
-These are alternatives. Use `assign` on a draft. Inspect suggested labels before testing. Distributed smoke tests need a registered executable check for every case. With neither flag, Agora chooses distributed review when all checks exist. See [case format and admission](models.md#before-launch).
+These are alternatives. Use `assign` on a draft. Inspect suggested labels before testing. Distributed smoke tests need a registered executable check for every case. With neither flag, Thingmote chooses distributed review when all checks exist. See [case format and admission](models.md#before-launch).
 
 ### Sessions and acceptance tests
 
 ```sh
-node agora.cjs tests 1 examples/tests.2048.json
-node agora.cjs run 1
-node agora.cjs repair 1 "Steps, expected result and actual behavior"
-node agora.cjs tests 1 --clear
+node thingmote.cjs tests 1 examples/tests.2048.json
+node thingmote.cjs run 1
+node thingmote.cjs repair 1 "Steps, expected result and actual behavior"
+node thingmote.cjs tests 1 --clear
 ```
 
 These are alternatives. Supply acceptance tests before the first `run` to skip the draft and approval step, or let the orchestrator draft them for your approval. `repair` continues from the latest approved version. `tests --clear` makes the next session draft new tests. [Formats](formats.md#acceptance-tests) describes the file. Use `recover` for an interrupted session.

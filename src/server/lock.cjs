@@ -5,7 +5,7 @@ const fs = require('node:fs'),
 const { data } = require('../paths.cjs')
 function reserveWorkspace(port, instance) {
   fs.mkdirSync(data, { recursive: true })
-  const filename = path.join(data, '.agora-runtime.lock')
+  const filename = path.join(data, '.thingmote-runtime.lock')
   const owner = JSON.stringify({ pid: process.pid, port, instance })
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -30,7 +30,7 @@ function reserveWorkspace(port, instance) {
     }
     const current = JSON.parse(fs.readFileSync(filename, 'utf8'))
     if (!Number.isSafeInteger(current.pid) || current.pid <= 0)
-      throw Error('Invalid .agora-runtime.lock. Check for an active service before removing the lock.')
+      throw Error('Invalid .thingmote-runtime.lock. Check for an active service before removing the lock.')
     try {
       process.kill(current.pid, 0)
     } catch (err) {

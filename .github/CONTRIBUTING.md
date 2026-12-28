@@ -1,15 +1,15 @@
-# Contributing to Agora
+# Contributing to Thingmote
 
 A small reproducible example is especially useful here. If the team accepts a broken change, show the brief, the expected behavior and the smallest check that exposes the mistake. Remove identifying information and use synthetic inputs.
 
-[Open an issue](https://github.com/senqx/Agora/issues/new/choose) for a bug or idea. Discuss changes to voting rules, file formats or project recovery before investing in a large implementation. Use [private reporting](SECURITY.md) for security problems and follow the [code of conduct](CODE_OF_CONDUCT.md).
+[Open an issue](https://github.com/senqx/Thingmote/issues/new/choose) for a bug or idea. Discuss changes to voting rules, file formats or project recovery before investing in a large implementation. Use [private reporting](SECURITY.md) for security problems and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Run a clean checkout
 
-Use Node.js 24 or newer. Install Git and Firefox, Chrome, Chromium or Edge for full test coverage. If browser detection fails, set `AGORA_BROWSER` to the executable path. Use a separate checkout from your personal workspace.
+Use Node.js 24 or newer. Install Git and Firefox, Chrome, Chromium or Edge for full test coverage. If browser detection fails, set `THINGMOTE_BROWSER` to the executable path. Use a separate checkout from your personal workspace.
 
 ```sh
-node agora.cjs doctor
+node thingmote.cjs doctor
 node --run test
 ```
 
@@ -19,7 +19,7 @@ To exercise the UI, follow the [model-free walkthrough](../README.md#explore-wit
 
 ## Check style and common defects
 
-Running Agora and its tests needs no install step. Formatting and linting use two development tools, so install them once.
+Running Thingmote and its tests needs no install step. Formatting and linting use two development tools, so install them once.
 
 ```sh
 npm install
@@ -33,7 +33,7 @@ Code in [src/browser/injected](../src/browser/injected) is sent to the page as t
 
 ## Find the right code
 
-`agora.cjs` is the only file you run. Code is in `src/`, pages in `web/` and suites in `test/`. Workspace data such as teams, projects and the model cache is written to `data/` and ignored by Git.
+`thingmote.cjs` is the only file you run. Code is in `src/`, pages in `web/` and suites in `test/`. Workspace data such as teams, projects and the model cache is written to `data/` and ignored by Git.
 
 | Folder | Contents |
 | --- | --- |
