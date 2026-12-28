@@ -198,7 +198,14 @@ const commands = {
   async public({ a, b }) {
     const service = connect()
     if (!a) return out(await service('/public-models'))
-    return out(await service('/public-models', { op: a === 'start-gpu' ? 'start' : a, id: b, gpu: a === 'start-gpu' }))
+    // start uses a GPU when one is found. start-gpu requires one.
+    return out(
+      await service('/public-models', {
+        op: a === 'start-gpu' ? 'start' : a,
+        id: b,
+        gpu: a === 'start-gpu' || undefined
+      })
+    )
   },
   async smoke({ a, b, c, d }) {
     const service = connect()
