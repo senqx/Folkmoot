@@ -76,7 +76,7 @@ const fs = require('node:fs'),
   crypto = require('node:crypto')
 const { spawn, execFile } = require('node:child_process')
 const run = require('node:util').promisify(execFile)
-const root = path.join(require('../paths.cjs').data, '.agora-models')
+const root = path.join(require('../paths.cjs').data, '.thingmote-models')
 const runtime = runtimes[process.platform + '-' + process.arch]
 // Vulkan builds of the same runtime run on NVIDIA, AMD and Intel GPUs. On Apple silicon the
 // standard build already runs on Metal.
@@ -94,7 +94,7 @@ const gpuRuntimes = {
 }
 const gpuRuntime = gpuRuntimes[process.platform + '-' + process.arch] || (process.platform === 'darwin' && runtime)
 function gpuAvailable() {
-  return Boolean(gpuRuntime || process.env.AGORA_LLAMA_SERVER)
+  return Boolean(gpuRuntime || process.env.THINGMOTE_LLAMA_SERVER)
 }
 // The GPUs a runtime can use, from llama-server --list-devices. A software renderer such as
 // llvmpipe runs on the CPU, so it does not count as a GPU.
@@ -129,7 +129,7 @@ async function download(f, spec, progress) {
   if (fs.existsSync(f)) throw Error('Cached file failed verification. Check the local model cache.')
   if (progress.cacheOnly)
     throw Error(
-      'Offline startup requires a local copy of ' + path.basename(f) + '. Provision it before starting Agora.'
+      'Offline startup requires a local copy of ' + path.basename(f) + '. Provision it before starting Thingmote.'
     )
   const part = f + '.part'
   progress.part = part
@@ -179,13 +179,14 @@ async function download(f, spec, progress) {
   progress.part = null
 }
 async function executable(state) {
-  if (process.env.AGORA_LLAMA_SERVER) {
-    const f = process.env.AGORA_LLAMA_SERVER
-    if (!path.isAbsolute(f) || !fs.statSync(f).isFile()) throw Error('Set AGORA_LLAMA_SERVER to a local executable.')
+  if (process.env.THINGMOTE_LLAMA_SERVER) {
+    const f = process.env.THINGMOTE_LLAMA_SERVER
+    if (!path.isAbsolute(f) || !fs.statSync(f).isFile())
+      throw Error('Set THINGMOTE_LLAMA_SERVER to a local executable.')
     return f
   }
   const build = (state.gpu && gpuRuntime) || runtime
-  if (!build) throw Error('Provide AGORA_LLAMA_SERVER for this platform or connect another provider.')
+  if (!build) throw Error('Provide THINGMOTE_LLAMA_SERVER for this platform or connect another provider.')
   const file = path.join(root, path.basename(build.url))
   state.phase = state.cacheOnly ? 'Checking runtime' : 'Downloading runtime'
   await download(file, build, state)
@@ -216,7 +217,7 @@ function list() {
       role: m.role,
       description: m.description,
       ram: m.ram,
-      offline: process.env.AGORA_OFFLINE === '1',
+      offline: process.env.THINGMOTE_OFFLINE === '1',
       quantization: m.file.includes('UD-Q4') ? 'UD-Q4_K_M' : 'Q4_K_M',
       hostRam: Math.round(require('node:os').totalmem() / 1024 ** 3),
       name: m.name,
@@ -227,7 +228,7 @@ function list() {
       phase: s?.phase,
       error: s?.error,
       progress: s?.part ? size(s.part) : 0,
-      runtimeSize: process.env.AGORA_LLAMA_SERVER ? 0 : ((gpu && gpuRuntime) || runtime)?.size
+      runtimeSize: process.env.THINGMOTE_LLAMA_SERVER ? 0 : ((gpu && gpuRuntime) || runtime)?.size
     }
   })
 }
@@ -239,13 +240,13 @@ function start(id, gpu = 'auto', resumeOnly = false) {
   if (children.has(id)) return
   if (busy) throw Error('Another installation is running.')
   if (![true, false, 'auto'].includes(gpu) || (gpu === true && !gpuAvailable()))
-    throw Error('Use a GPU-enabled AGORA_LLAMA_SERVER on this platform.')
+    throw Error('Use a GPU-enabled THINGMOTE_LLAMA_SERVER on this platform.')
   const state = {
     phase: 'Starting',
     gpu: gpu === 'auto' ? gpuAvailable() : gpu,
     auto: gpu === 'auto',
     layers: 0,
-    cacheOnly: resumeOnly || process.env.AGORA_OFFLINE === '1'
+    cacheOnly: resumeOnly || process.env.THINGMOTE_OFFLINE === '1'
   }
   busy = true
   states.set(id, state)
@@ -272,14 +273,14 @@ function start(id, gpu = 'auto', resumeOnly = false) {
     })
 }
 async function launch(m, state) {
-  const slots = Number(process.env.AGORA_PUBLIC_SLOTS || 1)
-  if (!Number.isInteger(slots) || slots < 1 || slots > 8) throw Error('Set AGORA_PUBLIC_SLOTS from 1 to 8.')
+  const slots = Number(process.env.THINGMOTE_PUBLIC_SLOTS || 1)
+  if (!Number.isInteger(slots) || slots < 1 || slots > 8) throw Error('Set THINGMOTE_PUBLIC_SLOTS from 1 to 8.')
   // A review carries the full source of a version. Hosts with 48 GB or more give each request room for larger projects.
   const context = require('node:os').totalmem() >= 48 * 1024 ** 3 ? 32768 : 16384
   if (children.size && require('node:os').totalmem() < 48 * 1024 ** 3)
     throw Error('Stop the other local model first. These two models need more memory than a 32 GB system provides.')
-  const provider = 'agora_' + m.id,
-    port = Number(process.env.AGORA_PUBLIC_PORT || 11920) + m.offset
+  const provider = 'thingmote_' + m.id,
+    port = Number(process.env.THINGMOTE_PUBLIC_PORT || 11920) + m.offset
   const url = registry.local('http://127.0.0.1:' + port + '/v1')
   const portFree = await new Promise(resolve => {
     const probe = require('node:net').createServer()
@@ -289,7 +290,7 @@ async function launch(m, state) {
   if (!portFree) throw Error('Port ' + port + ' is in use. Check the running provider before starting another.')
   const providers = registry.load().providers
   if (providers.some(p => p.url === url && p.name !== provider))
-    throw Error('A different provider uses this local address. Check AGORA_PUBLIC_PORT.')
+    throw Error('A different provider uses this local address. Check THINGMOTE_PUBLIC_PORT.')
   const existing = providers.find(p => p.name === provider)
   if (registry.auth(provider) || (existing && existing.url !== url))
     throw Error('Reserved local provider name is already in use.')
@@ -331,7 +332,7 @@ async function launch(m, state) {
   state.phase = state.cacheOnly ? 'Checking model' : 'Downloading model'
   await download(weight, { ...m, url: 'https://huggingface.co/' + m.repo + '/resolve/' + m.rev + '/' + m.file }, state)
   state.phase = 'Loading'
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^AGORA_/i.test(k)))
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^THINGMOTE_/i.test(k)))
   const args = [
     '-m',
     weight,
@@ -361,7 +362,7 @@ async function launch(m, state) {
   // The guardian also tears down inference on an abrupt dashboard exit.
   const child = spawn(process.execPath, [__filename, '--guard', exe, ...args], {
     cwd: root,
-    env: { ...env, AGORA_TEMP_RUNTIME: state.dir || '' },
+    env: { ...env, THINGMOTE_TEMP_RUNTIME: state.dir || '' },
     windowsHide: true,
     stdio: ['pipe', 'ignore', 'pipe']
   })
@@ -454,7 +455,7 @@ if (require.main === module && process.argv[2] === '--guard') {
   process.on('SIGTERM', stop).on('SIGINT', stop)
   server.on('error', () => process.exit(1))
   server.on('exit', code => {
-    const dir = process.env.AGORA_TEMP_RUNTIME
+    const dir = process.env.THINGMOTE_TEMP_RUNTIME
     if (
       dir &&
       path.dirname(dir) === root &&

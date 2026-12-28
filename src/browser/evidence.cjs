@@ -109,9 +109,9 @@ for (let k = 0; k < 10; k++) {
 }
 
 // An operator can register additional trusted, synchronous test functions at startup.
-if (process.env.AGORA_EVIDENCE_MODULE) {
-  const file = process.env.AGORA_EVIDENCE_MODULE
-  if (!require('node:path').isAbsolute(file)) throw Error('AGORA_EVIDENCE_MODULE needs an absolute path.')
+if (process.env.THINGMOTE_EVIDENCE_MODULE) {
+  const file = process.env.THINGMOTE_EVIDENCE_MODULE
+  if (!require('node:path').isAbsolute(file)) throw Error('THINGMOTE_EVIDENCE_MODULE needs an absolute path.')
   for (const item of require(file)) {
     if (
       typeof item.text !== 'string' ||
@@ -186,7 +186,7 @@ async function challenge(complete, a, context, fixture, active) {
         a,
         [{ role: 'system', content: base + retry }, context],
         96,
-        a.provider?.startsWith('agora_') ? format : undefined
+        a.provider?.startsWith('thingmote_') ? format : undefined
       )
     } catch {
       attempts.push({ status: 'provider error' })

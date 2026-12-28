@@ -28,28 +28,18 @@ const journal = id => safe('projects', number(id), 'journal.json')
 const artifact = (id, session, version) =>
   safe('projects', number(id), 'artifacts', number(session), 'v' + number(version) + '.html')
 const catalog = () => safe('projects', 'index.json')
-function migrate() {
+// Create the data folders and restore any project whose deletion stopped after staging.
+function prepare() {
   dir('projects')
   dir('library')
-  function move(src, dst) {
-    if (!fs.existsSync(src)) return
-    if (fs.existsSync(dst)) throw Error('Conflicting legacy and current storage. Resolve duplicate data first.')
-    fs.renameSync(src, dst)
-  }
-  const legacy = safe('Agora-projects.json')
-  if (fs.existsSync(legacy) && fs.existsSync(catalog())) throw Error('Duplicate project index')
-  const entries = fs.existsSync(legacy) ? legacy : catalog()
-  if (!fs.existsSync(entries)) return
-  for (const p of JSON.parse(fs.readFileSync(entries, 'utf8'))) {
+  if (!fs.existsSync(catalog())) return
+  for (const p of JSON.parse(fs.readFileSync(catalog(), 'utf8'))) {
     if (p.deleted) continue
     const id = number(p.id),
       staged = safe('projects', id + '.deleting')
-    if (!fs.existsSync(project(id)) && fs.existsSync(staged)) move(staged, project(id))
+    if (!fs.existsSync(project(id)) && fs.existsSync(staged)) fs.renameSync(staged, project(id))
     dir('projects', id)
-    move(safe('Agora-project-' + id + '.json'), journal(id))
-    move(safe('Agora-artifacts', id), safe('projects', id, 'artifacts'))
   }
-  move(legacy, catalog())
 }
 function assigned(doc, a, groups) {
   const t = doc.targets
@@ -383,7 +373,7 @@ function atomicBytes(file, bytes) {
 module.exports = {
   safe,
   readJson,
-  migrate,
+  prepare,
   catalog,
   project,
   journal,

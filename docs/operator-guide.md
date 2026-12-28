@@ -1,29 +1,29 @@
-# Agora operator guide
+# Thingmote operator guide
 
 [Quickstart](../README.md#quickstart) · [Models](models.md#local-models-and-the-team-smoke-test) · [CLI](#terminal-reference) · [Team workflow](workflow.md) · [Review](#private-voting-and-model-slots) · [Recovery](#operator-direction) · [Troubleshooting](operations.md#troubleshooting)
 
 ## Start here
 
-Agora is a local Node.js service with a browser control panel. The service owns the project journal, model calls, votes and output files. Closing a browser tab does not stop a running team. Stopping the service interrupts live work.
+Thingmote is a local Node.js service with a browser control panel. The service owns the project journal, model calls, votes and output files. Closing a browser tab does not stop a running team. Stopping the service interrupts live work.
 
 This version has two kinds of work. A **project opened through Projects** asks real models to build a standalone HTML application through the [task workflow](workflow.md). **Team-level task simulation** remains available for experimenting with policy and reliability. It generates simulated decisions and never calls a model. The [Tideglass](../benchmarks/tideglass/README.md) demonstration runs a scripted 21-member team offline. [Ember Tiles](../benchmarks/ember/README.md) is the model benchmark and starts from a written brief.
 
 ### Setup checklist
 
-1. Clone [Agora](https://github.com/senqx/Agora) or extract the repository ZIP to a new writable directory. Keep the included filenames and capitalization. Keep existing workspaces separate. No package installation is needed.
+1. Clone [Thingmote](https://github.com/senqx/Thingmote) or extract the repository ZIP to a new writable directory. Keep the included filenames and capitalization. Keep existing workspaces separate. No package installation is needed.
 2. Use Node 24 or later. The runtime uses built-in modules and should run on Linux or macOS. Test your host before a presentation. The bundled code does not include a model, OS-specific AI server, credentials or personal project history.
 3. Start a local inference server that speaks the model contract below. Keep it on loopback. Its address must be reachable **from the Node process**. A terminal inside a container, virtual machine, remote SSH session, WSL or managed desktop environment may have a different loopback interface.
 4. In a terminal in this directory, run the following commands. Replace the address and model ID with your own.
 
 ```sh
 node --version
-node agora.cjs add studio http://127.0.0.1:1234/v1
-node agora.cjs models
-node agora.cjs bind studio YOUR_EXACT_MODEL_ID
-node agora.cjs serve
+node thingmote.cjs add studio http://127.0.0.1:1234/v1
+node thingmote.cjs models
+node thingmote.cjs bind studio YOUR_EXACT_MODEL_ID
+node thingmote.cjs serve
 ```
 
-5. Leave the last command running. Open [Team Hub](http://127.0.0.1:4317/). Use another terminal in the same directory for status and control. The optional Windows launcher is Start-Agora.cmd. Run one instance per data directory.
+5. Leave the last command running. Open [Team Hub](http://127.0.0.1:4317/). Use another terminal in the same directory for status and control. The optional Windows launcher is Start-Thingmote.cmd. Run one instance per data directory.
 6. Create a team. Describe the goal, choose a focus and choose **Ask the orchestrator** for a roster that fits the goal. Use it, edit it or build the team manually. Give every agent an assignment, choose colors for ordinary roles, complete the simulated admission check and launch the workspace.
 7. Open [Models](http://127.0.0.1:4317/#models) to check available models or add a provider. Team Hub shows how many agents use each model. Open the team and select an agent in Workspace to set or change its model. Check the orchestrator separately.
 8. Open [Projects](http://127.0.0.1:4317/#projects), create a project and supply a brief and acceptance criteria. You can save it unassigned, then assign a launched team. Answer any clarification through its project card. Select Workspace or Tasks. Use Local model or Start development to review the resolved assignments. Confirm the start once.
@@ -51,13 +51,13 @@ The roster is supplied by the team. A provider advertises **model IDs**, never t
 
 [First project walkthrough](user-guide.md) · [Complete CLI reference](cli.md) · [AI assistant guide](ai-guide.md)
 
-Run commands from the directory containing agora.cjs. A terminal from Codex, Claude or another host can run these commands when it has Node, the same directory and permission to access localhost. This is not a way to reuse a host's desktop sign-in, subscription, memory, tools or credentials. A terminal host without the required inference endpoint can still manage a running Agora installation.
+Run commands from the directory containing thingmote.cjs. A terminal from Codex, Claude or another host can run these commands when it has Node, the same directory and permission to access localhost. This is not a way to reuse a host's desktop sign-in, subscription, memory, tools or credentials. A terminal host without the required inference endpoint can still manage a running Thingmote installation.
 
-Use `node agora.cjs help` to browse commands, `node agora.cjs help run` or `node agora.cjs run --help` to check one command, and `node agora.cjs --version` to identify the installed release. Help works with the service offline.
+Use `node thingmote.cjs help` to browse commands, `node thingmote.cjs help run` or `node thingmote.cjs run --help` to check one command, and `node thingmote.cjs --version` to identify the installed release. Help works with the service offline.
 
 Append `--json` to `teams`, `agents`, `models`, `projects`, `status`, `watch` or `disputes` for scripts. Status also returns JSON when piped. Watch prints one JSON object per changed snapshot in this mode. Ctrl+C stops the watcher and leaves development running. Usage errors exit with code 2. Operational failures exit with code 1. Diagnostics go to standard error.
 
-| Command after node agora.cjs | Behavior |
+| Command after node thingmote.cjs | Behavior |
 |---|---|
 | serve | Starts the hub, API, workspace and task service in the foreground. Ctrl+C stops this instance. |
 | add NAME URL | Registers a named endpoint. This does not download weights, launch inference or confirm connectivity. |
@@ -81,11 +81,11 @@ Append `--json` to `teams`, `agents`, `models`, `projects`, `status`, `watch` or
 | stop PROJECT | Cancel the current session. An inference server may still finish an outstanding request. |
 | suspend PROJECT | Interrupt the current session and keep its recovery checkpoint. |
 | recover PROJECT | Verify and continue the interrupted activity. |
-| export PROJECT FILE.agora.json [EVENT\|latest] | Save a private copy of the current session or a [specific recovery point](decisions-and-recovery.md#restore-a-completed-step). Also available as save-activity. |
-| import FILE.agora.json [--team NAME] | Preview a saved team or restore it to a new team and project. Also available as open-activity. |
+| export PROJECT FILE.thingmote.json [EVENT\|latest] | Save a private copy of the current session or a [specific recovery point](decisions-and-recovery.md#restore-a-completed-step). Also available as save-activity. |
+| import FILE.thingmote.json [--team NAME] | Preview a saved team or restore it to a new team and project. Also available as open-activity. |
 | bridge MODULE PORT | Runs a trusted CommonJS adapter on a separate loopback port. Keep this process running while using it. |
 
-The default port is 4317. Set AGORA_PORT in all relevant terminals before starting the service or querying it. Use `$env:AGORA_PORT='4320'` in PowerShell or `export AGORA_PORT=4320` on Linux. Adjust browser URLs accordingly. Run each workspace command from the installation that owns the server. The CLI checks `.agora-runtime.lock` and sends the expected instance ID with each request to guard against using the wrong copy. The ID is a routing check. It provides no account authentication.
+The default port is 4317. Set THINGMOTE_PORT in all relevant terminals before starting the service or querying it. Use `$env:THINGMOTE_PORT='4320'` in PowerShell or `export THINGMOTE_PORT=4320` on Linux. Adjust browser URLs accordingly. Run each workspace command from the installation that owns the server. The CLI checks `.thingmote-runtime.lock` and sends the expected instance ID with each request to guard against using the wrong copy. The ID is a routing check. It provides no account authentication.
 
 ### Changing an agent’s model
 
@@ -96,20 +96,20 @@ In Team Hub, each agent counts once under the effective model, including inherit
 3. Review the prior note and assigned skill filenames. You can ask the outgoing model for a draft based on its responsibilities and up to six recent recorded work entries across this team’s projects. Review the draft for accuracy and sensitive details. You can write the note yourself if the outgoing server is offline.
 4. Select a different connected model and save. If team history or configuration changed, reopen the agent first. The change applies only to that agent on this team. Past sessions keep their recorded assignments.
 
-The note is stored locally in agora.models.json. From the next session on, it reaches that agent's work prompts together with its assigned team skills. Ballots receive neither. Skill bodies and private ballots are excluded from the draft. This transfers written context only. It does not train the new model. Terminal bind and unbind commands are direct configuration edits and bypass the guided handoff. Use them for initial setup while idle.
+The note is stored locally in thingmote.models.json. From the next session on, it reaches that agent's work prompts together with its assigned team skills. Ballots receive neither. Skill bodies and private ballots are excluded from the draft. This transfers written context only. It does not train the new model. Terminal bind and unbind commands are direct configuration edits and bypass the guided handoff. Use them for initial setup while idle.
 
 ### Binding example
 
 ```sh
-node agora.cjs add studio http://127.0.0.1:1234/v1
-node agora.cjs add lab http://127.0.0.1:11434/v1
-node agora.cjs models
-node agora.cjs bind studio MODEL_A
-node agora.cjs bind lab MODEL_B 6
-node agora.cjs bind studio MODEL_C 6 "Code reviewer"
-node agora.cjs bind lab MODEL_D 6 A08
-node agora.cjs bind studio MODEL_E 6 A00
-node agora.cjs agents 6
+node thingmote.cjs add studio http://127.0.0.1:1234/v1
+node thingmote.cjs add lab http://127.0.0.1:11434/v1
+node thingmote.cjs models
+node thingmote.cjs bind studio MODEL_A
+node thingmote.cjs bind lab MODEL_B 6
+node thingmote.cjs bind studio MODEL_C 6 "Code reviewer"
+node thingmote.cjs bind lab MODEL_D 6 A08
+node thingmote.cjs bind studio MODEL_E 6 A00
+node thingmote.cjs agents 6
 ```
 
 For team 6, a specific identity wins, then an exact role, then the team's default, then the global default. In this example A08 uses MODEL_D even if that agent has the Code reviewer role. The orchestrator uses MODEL_E. An unavailable override blocks preflight rather than silently changing the intended model. Refresh Models after loading or unloading weights. Model IDs are case-sensitive. A model appearing in a list does not guarantee support for a particular request size or prompt format.
@@ -118,7 +118,7 @@ Server names use a lowercase letter followed by up to 31 lowercase letters, numb
 
 ### Authentication
 
-If a local service requires a bearer token, set AGORA_TOKEN_ followed by the uppercased provider name in the environment of Agora and any terminal that performs discovery. For studio the key is AGORA_TOKEN_STUDIO. Set it through your own secret manager or terminal environment. Do not paste secrets into project text, model IDs, URLs, logs or the config file. Restart the service after changing its environment. Register a token-bearing provider from the CLI. The web form cannot create a provider whose matching token variable is already set.
+If a local service requires a bearer token, set THINGMOTE_TOKEN_ followed by the uppercased provider name in the environment of Thingmote and any terminal that performs discovery. For studio the key is THINGMOTE_TOKEN_STUDIO. Set it through your own secret manager or terminal environment. Do not paste secrets into project text, model IDs, URLs, logs or the config file. Restart the service after changing its environment. Register a token-bearing provider from the CLI. The web form cannot create a provider whose matching token variable is already set.
 
 ## Lifecycle and review protocol
 
@@ -138,7 +138,7 @@ Every session runs the [task workflow](workflow.md#task-workflow).
 |---|---|---|
 | Connection | Service | Resolve every binding, including the orchestrator. Check each provider's model list. Stop if any assigned ID is missing. |
 | Acceptance tests | A00, then you | A00 drafts a test contract and scenarios. Your approval is saved with the project and reused by later sessions. |
-| Build | Developers in turn | Each build is one complete HTML document. Agora saves it with its SHA-256. |
+| Build | Developers in turn | Each build is one complete HTML document. Thingmote saves it with its SHA-256. |
 | Hidden tests | Tester | Up to four scenarios from the brief and the contract, written while the first version is built. |
 | Browser checks | Service | Three runs of every binding scenario and the state-shape checks. A new team-written scenario must also fail its negative control. |
 | Triage | Third agent, A00, you | A blind prediction decides a disputed hidden scenario. A00 settles a split. You decide only what the brief leaves open. |
@@ -157,13 +157,13 @@ This separation limits imitation. Prompts are not isolated minds. A shared sourc
 
 Ballots are short JSON objects, described in [Formats](formats.md#ballots). A malformed or truncated response gets one format retry. A second invalid response stops the decision without inferring a vote. Older journals keep the protocol they recorded.
 
-Each project session runs one queue per endpoint. The runner detects llama.cpp from the model catalog and reads total_slots from /props, falling back to four if unavailable. Other providers default to the team size. Set AGORA_MODEL_SLOTS to a positive integer before starting the control server to override auto-detection. For example, use 2 for a server supporting two concurrent generations. External clients and other teams can still occupy provider slots.
+Each project session runs one queue per endpoint. The runner detects llama.cpp from the model catalog and reads total_slots from /props, falling back to four if unavailable. Other providers default to the team size. Set THINGMOTE_MODEL_SLOTS to a positive integer before starting the control server to override auto-detection. For example, use 2 for a server supporting two concurrent generations. External clients and other teams can still occupy provider slots.
 
-The deadline starts when Agora dispatches the HTTP request. It covers the response headers and body and is the largest of 300 seconds, half a second per allowed output token and 30 milliseconds per character of serialized input messages. This gives a 16,000-token build up to 8,000 seconds. A one-second heartbeat charges at most two seconds per tick, so host suspension or long event loop stalls do not exhaust a request on resume. Queue and request metrics still measure wall time. Stop cancels outstanding calls. The session.inference list records actor, slot limit, local queue time (queueMs), request duration (requestMs) and whether schema enforcement was requested for each successful completion. Request duration includes any delay inside the provider. These measurements are kept out of model prompts.
+The deadline starts when Thingmote dispatches the HTTP request. It covers the response headers and body and is the largest of 300 seconds, half a second per allowed output token and 30 milliseconds per character of serialized input messages. This gives a 16,000-token build up to 8,000 seconds. A one-second heartbeat charges at most two seconds per tick, so host suspension or long event loop stalls do not exhaust a request on resume. Queue and request metrics still measure wall time. Stop cancels outstanding calls. The session.inference list records actor, slot limit, local queue time (queueMs), request duration (requestMs) and whether schema enforcement was requested for each successful completion. Request duration includes any delay inside the provider. These measurements are kept out of model prompts.
 
 ### Monitoring a project
 
-The team phase and model activity are separate. During Voting all voting members participate in the round. Only some may have a provider slot. In Workspace and `watch`, **Queued** means waiting in Agora, **In flight** means dispatched without output observed yet, and **Generating** means the provider started returning tokens. An in-flight request may still be waiting inside the provider. Non-streaming providers remain in flight until completion. Polling can miss short calls. None of these states measures CPU cores. A pause can leave existing requests in flight while further work waits.
+The team phase and model activity are separate. During Voting all voting members participate in the round. Only some may have a provider slot. In Workspace and `watch`, **Queued** means waiting in Thingmote, **In flight** means dispatched without output observed yet, and **Generating** means the provider started returning tokens. An in-flight request may still be waiting inside the provider. Non-streaming providers remain in flight until completion. Polling can miss short calls. None of these states measures CPU cores. A pause can leave existing requests in flight while further work waits.
 
 Use `status PROJECT --json` or `watch PROJECT --json` for the live `requests` array. Each entry identifies the actor, model, mode and state. Actor 0 is the orchestrator. The logical agent assignment is separate. These live snapshots contain no partial responses and are excluded from the activity ledger. Historical replays use recorded events.
 
@@ -198,12 +198,12 @@ When a choice remains unresolved, A00 asks you for direction in the active proje
 [Formats](formats.md#questions-to-you) lists the choices for each question. Reply in the chat composer, choose a suggested direction or write your own in Other. The operator can also run the following commands in the same installation. Substitute the IDs from `status`.
 
 ```sh
-node agora.cjs status PROJECT_ID
-node agora.cjs answer PROJECT_ID REQUEST_ID "Keep the existing data format. Fix the calculation first."
-node agora.cjs watch PROJECT_ID
+node thingmote.cjs status PROJECT_ID
+node thingmote.cjs answer PROJECT_ID REQUEST_ID "Keep the existing data format. Fix the calculation first."
+node thingmote.cjs watch PROJECT_ID
 ```
 
-Each request accepts one nonempty answer of up to 1,800 characters. Past votes stay recorded. A00 forwards the answer to the team. Later versions still have to pass every scenario and the release vote. A direction cannot waive a test. A new impasse waits for another answer. Use `node agora.cjs stop PROJECT_ID` to end the run. Stopping the service ends the pending conversation with the live workflow. Review the journal before starting another session.
+Each request accepts one nonempty answer of up to 1,800 characters. Past votes stay recorded. A00 forwards the answer to the team. Later versions still have to pass every scenario and the release vote. A direction cannot waive a test. A new impasse waits for another answer. Use `node thingmote.cjs stop PROJECT_ID` to end the run. Stopping the service ends the pending conversation with the live workflow. Review the journal before starting another session.
 
 The project history includes the question, reply and delegation. If you pause while an answer is pending, the service records your answer and waits for resume before continuing. Keep the dashboard running while waiting.
 
@@ -212,7 +212,7 @@ The project history includes the question, reply and delegation. If you pause wh
 A new session builds from the brief. A repair continues from the latest approved version of the project. Ask for it in the project's chat, or use the CLI.
 
 ```sh
-node agora.cjs repair 4 "After two merges on the same move the score increases by only one merge. Reproduce with two separate matching pairs. The score must increase by both."
+node thingmote.cjs repair 4 "After two merges on the same move the score increases by only one merge. Reproduce with two separate matching pairs. The score must increase by both."
 ```
 
 This text is an example report. Replace it with an actual finding. In a shared shell, command-line reports can remain in shell history. Avoid confidential content. Give steps, expected result, observed behavior, device or browser and an isolated example. The report limit is 1,800 characters. Finish or archive prevents new work until the project is continued.
@@ -227,7 +227,7 @@ A repair uses the model bindings at that time. Record changes before comparing r
 
 Open the chat bubble in the lower right of Workspace. This built-in chat is available to each launched team and shows messages from chat plugins as they arrive. Select the orchestrator in Workspace to assign its model or let it inherit a default. Without an assignment, opening the panel shows a local summary and a link to Models. The panel only appears in Workspace. Enter sends, Shift+Enter adds a line and Escape closes.
 
-Each team has an Agora-chat-N.json file. A general team thread and each selected project have separate histories of up to 100 messages. The service stores them in plain text. Deleting the team removes its chat file. The model gets the team purpose, a status summary, current project brief and criteria when applicable, excerpts from the five latest project events, and up to twelve earlier messages. The chat reads current project state even when viewing earlier activity. Responses may take longer during a run on a shared server.
+Each team has a Thingmote-chat-N.json file. A general team thread and each selected project have separate histories of up to 100 messages. The service stores them in plain text. Deleting the team removes its chat file. The model gets the team purpose, a status summary, current project brief and criteria when applicable, excerpts from the five latest project events, and up to twelve earlier messages. The chat reads current project state even when viewing earlier activity. Responses may take longer during a run on a shared server.
 
 Attach one UTF-8 text, Markdown, data or source file up to 8 KB. Only attach material approved for the selected model provider. The current request includes the full file contents. The chat history keeps its name and the conversation, including any excerpts the model repeats. Attaching does not add a file to the team library.
 
@@ -253,7 +253,7 @@ Delete is available on assigned, unassigned, finished and archived cards. The co
 
 ### Optional external conversations
 
-Keep chat in Agora available without provider registration. Connect each external identity explicitly per team and, where relevant, per project. Prefer a dedicated private bot conversation with verified sender and thread IDs. A label is useful for routing after identity verification. Use message IDs for deduplication and suppress echoes. Keep external channels read-only until you choose a [primary channel](plugins.md#choose-a-primary-channel). Answers and approvals then work there as they do in Workspace.
+Keep chat in Thingmote available without provider registration. Connect each external identity explicitly per team and, where relevant, per project. Prefer a dedicated private bot conversation with verified sender and thread IDs. A label is useful for routing after identity verification. Use message IDs for deduplication and suppress echoes. Keep external channels read-only until you choose a [primary channel](plugins.md#choose-a-primary-channel). Answers and approvals then work there as they do in Workspace.
 
 The older /bridge/message endpoint handles authenticated legacy commands. It is separate from this model conversation and can change simulation state. It does not provision external accounts, synchronize threads or deliver notifications. Do not expose it directly to the internet.
 
@@ -268,19 +268,19 @@ During a live vote, highlighted voters have outstanding requests. Colored badges
 ## Delivery
 
 1. Describe the goal in built-in chat. Inspect the project summary and apply it.
-2. Approve the acceptance tests the orchestrator drafts, or describe changes. [examples/tests.2048.json](../examples/tests.2048.json) shows the format, and `node agora.cjs tests PROJECT FILE.json` supplies your own before the first run.
+2. Approve the acceptance tests the orchestrator drafts, or describe changes. [examples/tests.2048.json](../examples/tests.2048.json) shows the format, and `node thingmote.cjs tests PROJECT FILE.json` supplies your own before the first run.
 3. Developers build in turn while a tester writes hidden tests. Every scenario runs in isolated browser frames with a restrictive content policy. Review untrusted source separately.
 4. The release requires every binding scenario and the team's vote. A successful release appears in built-in chat. Check the actual result before deployment.
 
-Example scenario for a counter project with `window.agora.load({count})` and `window.agora.state() → {count}`
+Example scenario for a counter project with `window.thingmote.load({count})` and `window.thingmote.state() → {count}`
 
 ```json
 {"id":"C1","title":"A click adds one","given":{"count":0},"when":[{"click":"#add"}],"then":[{"state":"count","equals":1}]}
 ```
 
-Run `node agora.cjs watch 7` for the live chain or `node agora.cjs status 7` for one snapshot. HEAD marks the most recent completed checkpoint. NOW shows work in progress. The workspace uses a pulsing marker and a jump-to-latest control. Select an agent for its project-wide estimated accuracy. Each closed decision counts once. Four matches out of five accepted decisions and four out of five rejected decisions give eight out of ten, or 80%. Incomplete votes never affect this estimate. The metric measures majority agreement. A unanimous team can still be wrong.
+Run `node thingmote.cjs watch 7` for the live chain or `node thingmote.cjs status 7` for one snapshot. HEAD marks the most recent completed checkpoint. NOW shows work in progress. The workspace uses a pulsing marker and a jump-to-latest control. Select an agent for its project-wide estimated accuracy. Each closed decision counts once. Four matches out of five accepted decisions and four out of five rejected decisions give eight out of ten, or 80%. Incomplete votes never affect this estimate. The metric measures majority agreement. A unanimous team can still be wrong.
 
-Run `node agora.cjs check 7` to repeat the approved suite on the latest version or `node agora.cjs check 7 2 1` for project 7, session 2, version 1. This verifies the suite and HTML digests and returns results without changing votes or history. [Session files](formats.md#session-files) lists what each artifact folder contains.
+Run `node thingmote.cjs check 7` to repeat the approved suite on the latest version or `node thingmote.cjs check 7 2 1` for project 7, session 2, version 1. This verifies the suite and HTML digests and returns results without changing votes or history. [Session files](formats.md#session-files) lists what each artifact folder contains.
 
 ## Project workspace and review
 
@@ -288,8 +288,8 @@ Every local development session publishes shared work under `projects/<project>/
 
 - Published outputs include the brief, acceptance tests, hidden tests, test results and builds. The manifest excludes ballots, private chat, configuration and reviewer identities from voting. Treat published content as untrusted data. Keep secrets out of the project brief.
 - HEAD follows the latest completed checkpoint, including a rejection, blocked run or test result. One pulsing marker shows current work. Use Live to return after scrolling back. Approval and readiness remain separate events. A check passing does not imply release.
-- The orchestrator posts the relative artifact folder and opening instructions in project chat after approval. Find README.md and the versioned HTML together in `projects/<project>/artifacts/<session>/`. Use `node agora.cjs check PROJECT_ID SESSION VERSION` to rerun the approved suite. A stopped session does not produce an approved handoff.
-- Stop in Models unloads an Agora-managed server and disables automatic restart. The model files and assignments remain. Finish active sessions first. External services are managed by their owners.
+- The orchestrator posts the relative artifact folder and opening instructions in project chat after approval. Find README.md and the versioned HTML together in `projects/<project>/artifacts/<session>/`. Use `node thingmote.cjs check PROJECT_ID SESSION VERSION` to rerun the approved suite. A stopped session does not produce an approved handoff.
+- Stop in Models unloads a Thingmote-managed server and disables automatic restart. The model files and assignments remain. Finish active sessions first. External services are managed by their owners.
 
 ## Project views and agent handoffs
 
@@ -301,4 +301,4 @@ Waiting with no named dependency appears as **Waiting**. A named dependency appe
 
 ### Recovery
 
-To resume an interrupted workflow, use **Resume activity** or `node agora.cjs recover PROJECT_ID`. See [decisions and recovery](decisions-and-recovery.md) for restoring an activity file to another team.
+To resume an interrupted workflow, use **Resume activity** or `node thingmote.cjs recover PROJECT_ID`. See [decisions and recovery](decisions-and-recovery.md) for restoring an activity file to another team.

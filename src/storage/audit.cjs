@@ -8,7 +8,7 @@ const storage = require('./storage.cjs')
 // Replay one project journal and verify its ballots, decisions, user directions and file hashes.
 // Throws on the first inconsistency. Returns a summary of sessions, decisions and files.
 function audit(id) {
-  assert(Number.isSafeInteger(id) && id > 0, 'Run node agora.cjs audit PROJECT_ID')
+  assert(Number.isSafeInteger(id) && id > 0, 'Run node thingmote.cjs audit PROJECT_ID')
   const journalFile = storage.journal(id)
   assert(fs.existsSync(journalFile), 'Project ' + id + ' has no journal in this installation.')
   const r = JSON.parse(fs.readFileSync(journalFile, 'utf8'))

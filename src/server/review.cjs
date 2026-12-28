@@ -2,9 +2,9 @@
 const fs = require('node:fs'),
   path = require('node:path')
 const { root } = require('../paths.cjs')
-const label = process.env.AGORA_REVIEW_LABEL
+const label = process.env.THINGMOTE_REVIEW_LABEL
 const enabled = /^(gemma26|gemma31|qwen38)$/.test(label || '')
-const custom = process.env.AGORA_REVIEW_DIR
+const custom = process.env.THINGMOTE_REVIEW_DIR
 const fixtures = custom || path.join(root, 'benchmarks/review/fixtures')
 const folder = path.join(custom || path.join(root, 'runs/review'), enabled ? label : '')
 function read(file) {
@@ -85,9 +85,9 @@ function snapshot() {
   }
   const count = history.filter(c => c.truth).length
   let state = count === blind.order.length ? 'Complete' : history.at(-1)?.active ? 'In flight' : 'No active request'
-  if (state === 'No active request' && process.env.AGORA_REVIEW_LOG) {
-    const line = fs.existsSync(process.env.AGORA_REVIEW_LOG)
-      ? fs.readFileSync(process.env.AGORA_REVIEW_LOG, 'utf8').trim().split('\n').at(-1)
+  if (state === 'No active request' && process.env.THINGMOTE_REVIEW_LOG) {
+    const line = fs.existsSync(process.env.THINGMOTE_REVIEW_LOG)
+      ? fs.readFileSync(process.env.THINGMOTE_REVIEW_LOG, 'utf8').trim().split('\n').at(-1)
       : ''
     if (line.includes('Cooldown waiting for power')) state = 'Paused · waiting for power or resume'
     else if (line.includes('Cooldown')) state = 'Paused · cooling or low memory'

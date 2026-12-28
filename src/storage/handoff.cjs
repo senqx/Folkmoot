@@ -10,7 +10,7 @@ const { goodText, freeRole, assessDraft, buildRoster } = require('../team/setup.
 const { valid, checkSwarm } = require('../team/simulator.cjs')
 const { requireThat: check } = require('../server/web.cjs')
 const sha = text => crypto.createHash('sha256').update(text).digest('hex')
-const format = 'agora-activity-1'
+const format = 'thingmote-activity-1'
 // A promoted challenge is stored as regression-N.json. Its approval event names the
 // file, so an activity file without it cannot be restored.
 const safeArtifact =

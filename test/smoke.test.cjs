@@ -27,8 +27,8 @@ test('even and odd rosters, separate sensitivity floors, and missing votes', () 
 test('a private NO needs a specific objection and keeps the same decision on retry', async t => {
   const registry = require('../src/models/registry.cjs')
   t.mock.method(registry, 'load', () => ({
-    bindings: [{ team: '*', target: '*', provider: 'agora_fixture', model: 'fixture' }],
-    providers: [{ name: 'agora_fixture', url: 'http://127.0.0.1:4567/v1' }]
+    bindings: [{ team: '*', target: '*', provider: 'thingmote_fixture', model: 'fixture' }],
+    providers: [{ name: 'thingmote_fixture', url: 'http://127.0.0.1:4567/v1' }]
   }))
   const { create } = require('../src/models/smoke.cjs')
   const inspect = () => ({
@@ -61,7 +61,7 @@ test('a private NO needs a specific objection and keeps the same decision on ret
   await service.command(1, { op: 'run', cases, stamp: service.view(1).stamp })
   while (service.active.has(1)) await new Promise(done => setImmediate(done))
   assert.equal(report.status, 'complete')
-  assert.equal(report.agoraAccuracy, 87.5)
+  assert.equal(report.thingmoteAccuracy, 87.5)
   assert.equal(report.outcomes[4], null)
   assert.equal(report.results[1].answers[4], null)
   assert.equal(report.results[1].initial[4], false)
@@ -142,8 +142,8 @@ test('evidence retry hides the oracle and never converts a failed objection to Y
 test('executable smoke counts a proven NO and defaults an unsupported objection to approval', async t => {
   const registry = require('../src/models/registry.cjs')
   t.mock.method(registry, 'load', () => ({
-    bindings: [{ team: '*', target: '*', provider: 'agora_fixture', model: 'fixture' }],
-    providers: [{ name: 'agora_fixture', url: 'http://127.0.0.1:4567/v1' }]
+    bindings: [{ team: '*', target: '*', provider: 'thingmote_fixture', model: 'fixture' }],
+    providers: [{ name: 'thingmote_fixture', url: 'http://127.0.0.1:4567/v1' }]
   }))
   const { create } = require('../src/models/smoke.cjs')
   const inspect = () => ({
@@ -181,7 +181,7 @@ test('executable smoke counts a proven NO and defaults an unsupported objection 
   assert.deepEqual(report.executable, [true, true, false, false])
   assert.deepEqual(report.outcomes, [false, true, true, false])
   assert.equal(report.results[0].defaulted[1], true)
-  assert.equal(report.agoraAccuracy, 100)
+  assert.equal(report.thingmoteAccuracy, 100)
   assert.equal(report.results[0].evidence[0][0].status, 'verified')
   assert.equal(report.results[0].reasons[1], null)
 })

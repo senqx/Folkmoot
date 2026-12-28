@@ -1,11 +1,7 @@
 'use strict'
-const path = require('node:path'),
-  fs = require('node:fs'),
-  assert = require('node:assert/strict')
+const assert = require('node:assert/strict')
 module.exports = async function browser(html, read) {
   const checks = require('../../src/browser/checks.cjs')
-  const legacy = process.env.AGORA_CHROME
-  const legacyBrowser = legacy && path.isAbsolute(legacy) && fs.existsSync(legacy) ? legacy : undefined
   // Sandboxed srcdoc frames have no URL query. Supply the same seed as the historical trial.
   const page = html
     .replace('new URLSearchParams(location.search)', "new URLSearchParams('?seed=123')")
@@ -23,7 +19,7 @@ module.exports = async function browser(html, read) {
   ]) {
     const size = viewport.join(',')
     const suite = JSON.stringify([{ name: 'Browser ' + size, steps: [['attr', 'body', 'data-check', 'pass']] }])
-    const [result] = await checks.run(suite, page, undefined, { viewport, legacyBrowser })
+    const [result] = await checks.run(suite, page, undefined, { viewport })
     assert(result.passed, size + ' browser test ' + result.error)
     views.push(size)
   }

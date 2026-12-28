@@ -2,8 +2,8 @@
 // Test contracts and Given/When/Then scenarios. docs/formats.md is the reference.
 //
 // A contract states how a test drives the page and what it may read back:
-//   window.agora.load(object)  sets a state that matches contract.load
-//   window.agora.state()       returns plain data that matches contract.state
+//   window.thingmote.load(object)  sets a state that matches contract.load
+//   window.thingmote.state()       returns plain data that matches contract.state
 //   keys, controls             user actions a test may perform
 //   display                    visible elements a test may read
 // A scenario uses only the contract, so a tester can write it without the code.
@@ -26,7 +26,7 @@ const keywords = [
 const guide = [
   'Contract JSON: {"load":SCHEMA,"state":SCHEMA,"keys":["ArrowLeft"],"controls":{"#new":"starts a new game"},"display":{"#score":"current score"}}.',
   'load and state describe objects. SCHEMA uses only type (object, array, number, integer, string, boolean, null), properties, required, items, enum, minItems, maxItems, minimum, maximum and description.',
-  'The page exposes window.agora.load(object), which replaces the whole state and renders it, and window.agora.state(), which returns plain data.',
+  'The page exposes window.thingmote.load(object), which replaces the whole state and renders it, and window.thingmote.state(), which returns plain data.',
   'Scenario JSON: {"id":"A1","title":"short behavior","given":LOAD_OBJECT,"when":[{"key":"ArrowLeft"},{"click":"#new"},{"input":["#size","4"]}],"then":[EXPECTATION]}.',
   'EXPECTATION is one of {"state":"path","equals":VALUE}, {"state":"path","near":NUMBER,"within":TOLERANCE}, {"state":"path","unchanged":true}, {"text":"#id","equals":"text"}, {"visible":"#id","equals":true}, {"count":".tile","equals":2}.',
   'A path uses dots and array indexes, such as board.0.1. Omit given to start from the initial page. Use only keys, controls and display selectors from the contract.',
@@ -172,7 +172,7 @@ function validateScenario(s, contract) {
   check(/^[A-Za-z][\w.-]{0,15}$/.test(s.id || ''), 'Give each scenario a short id such as A1.')
   check(typeof s.title === 'string' && s.title.trim() && s.title.length <= limits.title, at + ' needs a short title.')
   if (s.given !== undefined) {
-    check(plain(s.given), at + ' given must be an object for agora.load.')
+    check(plain(s.given), at + ' given must be an object for thingmote.load.')
     check(JSON.stringify(s.given).length <= limits.load, at + ' given is too large.')
     const problem = fits(s.given, contract.load, 'given')
     check(!problem, at + ': ' + problem + ' in the contract load format.')
@@ -283,7 +283,7 @@ function validateSpec(spec) {
 // One browser case per scenario. Steps use the harness vocabulary in src/browser/injected/harness.cjs.
 function compile(s) {
   const steps = []
-  if (s.given !== undefined) steps.push(['load', 'agora', JSON.stringify(s.given)])
+  if (s.given !== undefined) steps.push(['load', 'thingmote', JSON.stringify(s.given)])
   for (const step of s.when ?? []) {
     if ('key' in step) steps.push(['key', 'document', step.key])
     else if ('click' in step) steps.push(['click', step.click])
@@ -307,9 +307,9 @@ function conformance(contract, scenarios) {
   const givens = [...new Set(scenarios.filter(s => s.given !== undefined).map(s => JSON.stringify(s.given)))]
   const cases = []
   for (let start = 0; start === 0 || start < givens.length; start += 19) {
-    const steps = [['schema', 'agora', shape]]
+    const steps = [['schema', 'thingmote', shape]]
     for (const given of givens.slice(start, start + 19))
-      steps.push(['load', 'agora', given], ['schema', 'agora', shape])
+      steps.push(['load', 'thingmote', given], ['schema', 'thingmote', shape])
     cases.push({ name: 'Contract · state shape ' + (cases.length + 1), steps })
   }
   return cases
@@ -382,8 +382,8 @@ function renderContract(contract) {
       )
       .join(', ')
   return [
-    'window.agora.load({' + fields(contract.load) + '})',
-    'window.agora.state() → {' + fields(contract.state) + '}',
+    'window.thingmote.load({' + fields(contract.load) + '})',
+    'window.thingmote.state() → {' + fields(contract.state) + '}',
     contract.keys?.length ? 'Keys: ' + contract.keys.join(', ') : '',
     Object.keys(contract.controls || {}).length
       ? 'Controls: ' +

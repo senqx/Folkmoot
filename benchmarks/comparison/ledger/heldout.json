@@ -2,7 +2,7 @@
   {
     "name": "H1 One cent to the alphabetic first",
     "steps": [
-      ["load", "agora", "{\"entries\":[{\"payer\":\"B\",\"cents\":1,\"members\":\"CA\"}],\"theme\":\"light\"}"],
+      ["load", "thingmote", "{\"entries\":[{\"payer\":\"B\",\"cents\":1,\"members\":\"CA\"}],\"theme\":\"light\"}"],
       ["state", "balances", [-1, 1, 0]],
       ["state", "transfers", ["A>B:1"]],
       ["state", "total", 1],
@@ -16,7 +16,7 @@
     "steps": [
       [
         "load",
-        "agora",
+        "thingmote",
         "{\"entries\":[{\"payer\":\"A\",\"cents\":100,\"members\":\"CBA\"},{\"payer\":\"A\",\"cents\":-100,\"members\":\"ABC\"}],\"theme\":\"light\"}"
       ],
       ["state", "balances", [0, 0, 0]],
@@ -32,7 +32,7 @@
     "steps": [
       [
         "load",
-        "agora",
+        "thingmote",
         "{\"entries\":[{\"payer\":\"A\",\"cents\":100,\"members\":\"CBA\"},{\"payer\":\"C\",\"cents\":17,\"members\":\"B\"},{\"payer\":\"B\",\"cents\":-5,\"members\":\"AC\"},{\"payer\":\"B\",\"cents\":1,\"members\":\"CA\"}],\"theme\":\"light\"}"
       ],
       ["state", "balances", [68, -54, -14]],
@@ -48,7 +48,7 @@
     "steps": [
       [
         "load",
-        "agora",
+        "thingmote",
         "{\"entries\":[{\"payer\":\"B\",\"cents\":1,\"members\":\"CA\"},{\"payer\":\"B\",\"cents\":-5,\"members\":\"AC\"},{\"payer\":\"A\",\"cents\":100,\"members\":\"CBA\"},{\"payer\":\"C\",\"cents\":17,\"members\":\"B\"}],\"theme\":\"light\"}"
       ],
       ["state", "balances", [68, -54, -14]],
@@ -62,7 +62,11 @@
   {
     "name": "H5 Maximum amount",
     "steps": [
-      ["load", "agora", "{\"entries\":[{\"payer\":\"A\",\"cents\":999999,\"members\":\"BC\"}],\"theme\":\"light\"}"],
+      [
+        "load",
+        "thingmote",
+        "{\"entries\":[{\"payer\":\"A\",\"cents\":999999,\"members\":\"BC\"}],\"theme\":\"light\"}"
+      ],
       ["state", "balances", [999999, -500000, -499999]],
       ["state", "transfers", ["B>A:500000", "C>A:499999"]],
       ["state", "total", 999999],
@@ -74,7 +78,7 @@
   {
     "name": "H6 Self only",
     "steps": [
-      ["load", "agora", "{\"entries\":[{\"payer\":\"B\",\"cents\":-1,\"members\":\"B\"}],\"theme\":\"light\"}"],
+      ["load", "thingmote", "{\"entries\":[{\"payer\":\"B\",\"cents\":-1,\"members\":\"B\"}],\"theme\":\"light\"}"],
       ["state", "balances", [0, 0, 0]],
       ["state", "transfers", []],
       ["state", "total", -1],
@@ -86,7 +90,7 @@
   {
     "name": "H7 Duplicate member",
     "steps": [
-      ["load", "agora", "{\"entries\":[{\"payer\":\"A\",\"cents\":100,\"members\":\"CBA\"}],\"theme\":\"light\"}"],
+      ["load", "thingmote", "{\"entries\":[{\"payer\":\"A\",\"cents\":100,\"members\":\"CBA\"}],\"theme\":\"light\"}"],
       ["input", "#payer", "A"],
       ["input", "#cents", "7"],
       ["input", "#members", "ABA"],
@@ -104,7 +108,7 @@
     "steps": [
       [
         "load",
-        "agora",
+        "thingmote",
         "{\"entries\":[{\"payer\":\"A\",\"cents\":100,\"members\":\"CBA\"},{\"payer\":\"C\",\"cents\":17,\"members\":\"B\"}],\"theme\":\"light\"}"
       ],
       ["input", "#payer", "C"],
@@ -123,7 +127,7 @@
   {
     "name": "H9 Out of range",
     "steps": [
-      ["load", "agora", "{\"entries\":[],\"theme\":\"light\"}"],
+      ["load", "thingmote", "{\"entries\":[],\"theme\":\"light\"}"],
       ["input", "#payer", "B"],
       ["input", "#cents", "1000000"],
       ["input", "#members", "BC"],
@@ -139,7 +143,7 @@
   {
     "name": "H10 Two identical items",
     "steps": [
-      ["load", "agora", "{\"entries\":[{\"payer\":\"B\",\"cents\":-5,\"members\":\"AC\"}],\"theme\":\"light\"}"],
+      ["load", "thingmote", "{\"entries\":[{\"payer\":\"B\",\"cents\":-5,\"members\":\"AC\"}],\"theme\":\"light\"}"],
       ["input", "#payer", "B"],
       ["input", "#cents", "-5"],
       ["input", "#members", "AC"],

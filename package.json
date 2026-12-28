@@ -1,26 +1,26 @@
 {
-  "name": "agora-workspace",
+  "name": "thingmote-workspace",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "A local workspace for agent teams, private votes and executable review",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/senqx/Agora.git"
+    "url": "git+https://github.com/senqx/Thingmote.git"
   },
-  "homepage": "https://github.com/senqx/Agora#readme",
+  "homepage": "https://github.com/senqx/Thingmote#readme",
   "bugs": {
-    "url": "https://github.com/senqx/Agora/issues"
+    "url": "https://github.com/senqx/Thingmote/issues"
   },
   "bin": {
-    "agora": "agora.cjs"
+    "thingmote": "thingmote.cjs"
   },
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "start": "node agora.cjs serve",
-    "doctor": "node agora.cjs doctor",
+    "start": "node thingmote.cjs serve",
+    "doctor": "node thingmote.cjs doctor",
     "test": "node --test test/comparison.test.cjs test/browser-retry.test.cjs test/review-monitor.test.cjs test/core.test.cjs test/portable.test.cjs test/smoke.test.cjs test/workflow.test.cjs test/tasks.test.cjs test/recovery.test.cjs test/docs.test.cjs",
     "lint": "eslint .",
     "format": "prettier --write .",

@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="web/assets/Agora-Iris-17-dark.svg">
-    <img src="web/assets/Agora-Iris-17-light.svg" width="82" height="82" alt="">
+    <source media="(prefers-color-scheme: dark)" srcset="web/assets/Thingmote-Iris-17-dark.svg">
+    <img src="web/assets/Thingmote-Iris-17-light.svg" width="82" height="82" alt="">
   </picture>
 </p>
 
-<h1 align="center">Agora</h1>
+<h1 align="center">Thingmote</h1>
 
 <p align="center"><strong>A local workspace for teams of imperfect AI agents.</strong></p>
 
@@ -20,7 +20,7 @@
 
 Give the orchestrator a brief and approve the acceptance tests it drafts. Follow the team as it builds, tests and fixes failures. When the brief does not settle a question, the orchestrator brings the decision back to you.
 
-Agora runs in your terminal with a browser dashboard. The current development workflow builds **standalone HTML applications**. You can use one model across the team or give different models to individual agents.
+Thingmote runs in your terminal with a browser dashboard. The current development workflow builds **standalone HTML applications**. You can use one model across the team or give different models to individual agents.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/workspace-dark.png">
@@ -31,16 +31,16 @@ Agora runs in your terminal with a browser dashboard. The current development wo
 
 ## Quickstart
 
-Use [Node.js 24 or newer](https://nodejs.org/) and a writable directory. Agora uses built-in Node modules. There is no package install step.
+Use [Node.js 24 or newer](https://nodejs.org/) and a writable directory. Thingmote uses built-in Node modules. There is no package install step.
 
 ```sh
-git clone https://github.com/senqx/Agora.git
-cd Agora
-node agora.cjs doctor
-node agora.cjs serve
+git clone https://github.com/senqx/Thingmote.git
+cd Thingmote
+node thingmote.cjs doctor
+node thingmote.cjs serve
 ```
 
-Open [Team Hub](http://127.0.0.1:4317/) and leave the terminal running. On Windows, `Start-Agora.cmd` also starts the service. If you use a different `AGORA_PORT`, set it in both terminals and open the printed URL.
+Open [Team Hub](http://127.0.0.1:4317/) and leave the terminal running. On Windows, `Start-Thingmote.cmd` also starts the service. If you use a different `THINGMOTE_PORT`, set it in both terminals and open the printed URL.
 
 For an installed Codex or Claude CLI, see the [low-effort bridge setup](docs/models.md#low-effort-codex-and-claude-bridge).
 
@@ -49,15 +49,15 @@ For an installed Codex or Claude CLI, see the [low-effort bridge setup](docs/mod
 In a second terminal in the same directory, run this once to create the [sample team](examples/team.example.json).
 
 ```sh
-node agora.cjs team-new examples/team.example.json
-node agora.cjs teams
+node thingmote.cjs team-new examples/team.example.json
+node thingmote.cjs teams
 ```
 
 Refresh Team Hub and open **Mosaic Lab → Build** to reproduce the view above. The sample has 21 voting agents and a nonvoting orchestrator. Importing the team creates a local workspace without downloading weights or starting a project.
 
 ## Your first project
 
-1. **Connect a model.** Open **Models** to [start a catalog model](docs/models.md#local-models-and-the-team-smoke-test) or register a local provider. The first catalog download can be several gigabytes. Browser checks require Firefox, Chrome, Chromium or Edge. If `doctor` cannot find one, set `AGORA_BROWSER` to its executable path.
+1. **Connect a model.** Open **Models** to [start a catalog model](docs/models.md#local-models-and-the-team-smoke-test) or register a local provider. The first catalog download can be several gigabytes. Browser checks require Firefox, Chrome, Chromium or Edge. If `doctor` cannot find one, set `THINGMOTE_BROWSER` to its executable path.
 2. **Choose the team.** Use Mosaic Lab or select **Create team**, describe the goal and choose **Ask the orchestrator** for a roster that fits it. Assign a model to each agent in Workspace, including the orchestrator, or set a default using the CLI below. You can [initialize each agent separately](docs/models.md#individual-initialization).
 3. **Send a brief.** Open chat in the lower right of Workspace. Try a small request with an observable result.
 
@@ -73,12 +73,12 @@ Refresh Team Hub and open **Mosaic Lab → Build** to reproduce the view above. 
 Run these commands in the second terminal. Replace `1234` with the server’s port and `MODEL_ID` with an exact ID returned by `models`.
 
 ```sh
-node agora.cjs add lab http://127.0.0.1:1234/v1
-node agora.cjs models
-node agora.cjs bind lab "MODEL_ID"
+node thingmote.cjs add lab http://127.0.0.1:1234/v1
+node thingmote.cjs models
+node thingmote.cjs bind lab "MODEL_ID"
 ```
 
-This sets the default for unassigned agents. Check overrides with `node agora.cjs agents TEAM_ID`. See [authentication](docs/operator-guide.md#authentication) and [adapters for other providers](docs/models.md#provider-and-adapter-contract).
+This sets the default for unassigned agents. Check overrides with `node thingmote.cjs agents TEAM_ID`. See [authentication](docs/operator-guide.md#authentication) and [adapters for other providers](docs/models.md#provider-and-adapter-contract).
 
 </details>
 
@@ -89,12 +89,12 @@ This sets the default for unassigned agents. Check overrides with `node agora.cj
 | Agree | The orchestrator turns your brief into a small test contract and Given, When, Then scenarios. You approve them once per project. See [formats](docs/formats.md). |
 | Build | One developer writes the page while a tester from another model family writes hidden tests from the brief alone. Developers take turns, so each repair gets a fresh view. |
 | Test | The browser runs every scenario three times. A failure becomes a repair task with the steps, the expected result and what the build did. A hidden test must also fail when its action is removed. |
-| Repair | A separate agent investigates the first point of failure. The next developer must fix the assigned failures and keep every passing check green. Agora retains the previous version if the edit fails. |
+| Repair | A separate agent investigates the first point of failure. The next developer must fix the assigned failures and keep every passing check green. Thingmote retains the previous version if the edit fails. |
 | Triage | When the build and a hidden test disagree, a third agent predicts the result without seeing either answer. The orchestrator settles a split. You decide only what the brief leaves open. |
 | Review | A panel of four agents from different model families and roles screens each version and returns it on two or more NO votes. Then every agent except the author votes privately. A reviewer can prove a lone objection with a scenario that fails in the browser. At least 80% YES approves and at least 80% NO returns the version. A split triggers one anonymous exchange and a final ballot. What the team cannot settle goes to the orchestrator and then to you. When two repairs that follow a rejected review both break the same approved test, you decide whether the test or the review is right. See [voting](docs/voting.md). |
 | Keep | Approval freezes the passing scenarios as a regression suite that later sessions must keep passing. |
 
-For the scorekeeper, a reset test that starts at zero can pass even if the button does nothing. Agora runs a control that omits the last action. If the assertion still passes, the test has failed to show that the action matters. [How a team works](docs/workflow.md#task-workflow)
+For the scorekeeper, a reset test that starts at zero can pass even if the button does nothing. Thingmote runs a control that omits the last action. If the assertion still passes, the test has failed to show that the action matters. [How a team works](docs/workflow.md#task-workflow)
 
 **Measure correctness separately from agreement.** Agents can share the same blind spot. Our research target is 95% measured accuracy on previously unseen cases. No reliability score blocks a run. Launch with three or more members and measure them on representative tasks. Treat an approved build as ready for inspection and verify important behavior independently.
 
@@ -104,10 +104,10 @@ For the scorekeeper, a reset test that starts at zero can pass even if the butto
 Use the project ID from `projects` and the pending request ID from `status`.
 
 ```sh
-node agora.cjs projects
-node agora.cjs status PROJECT_ID
-node agora.cjs answer PROJECT_ID REQUEST_ID "Keep the current layout. Fix the reset behavior first."
-node agora.cjs watch PROJECT_ID
+node thingmote.cjs projects
+node thingmote.cjs status PROJECT_ID
+node thingmote.cjs answer PROJECT_ID REQUEST_ID "Keep the current layout. Fix the reset behavior first."
+node thingmote.cjs watch PROJECT_ID
 ```
 
 Closing the browser leaves the team running. Use `pause` and `resume` for a short break. **Resume activity** continues an interrupted session. Open a completed step in **Team activity** and choose **Save through this step** for a private recovery file. **Projects → Open activity** suggests a matching team for a saved checkpoint. [Disputed votes and recovery](docs/decisions-and-recovery.md)
@@ -118,9 +118,9 @@ Closing the browser leaves the team running. Use `pause` and `resume` for a shor
 
 To watch a direct-review run, [enable the review monitor](benchmarks/review/README.md#monitor-in-workspace) before starting the dashboard. Team Hub and Workspace then link to the active case and completed results.
 
-Open **Team activity** after a run or use `node agora.cjs audit PROJECT_ID` to see reported tokens by model and activity. Each development session counts dispatched requests including retries. Missing provider usage is shown separately. Totals exclude setup and chat outside the development session.
+Open **Team activity** after a run or use `node thingmote.cjs audit PROJECT_ID` to see reported tokens by model and activity. Each development session counts dispatched requests including retries. Missing provider usage is shown separately. Totals exclude setup and chat outside the development session.
 
-For comparisons, record the commit, policy, model assignments, concurrency limits and any user intervention. Keep the activity export private. Share a redacted `node agora.cjs audit PROJECT_ID` report and independent check results alongside timing measurements.
+For comparisons, record the commit, policy, model assignments, concurrency limits and any user intervention. Keep the activity export private. Share a redacted `node thingmote.cjs audit PROJECT_ID` report and independent check results alongside timing measurements.
 
 | Experiment | Voters | What to compare |
 | --- | ---: | --- |
@@ -134,15 +134,15 @@ For comparisons, record the commit, policy, model assignments, concurrency limit
 - [User guide](docs/user-guide.md) · [Every CLI command](docs/cli.md) · [Quick guide for AI assistants](docs/ai-guide.md)
 - [Operator guide](docs/operator-guide.md) · [Models and providers](docs/models.md) · [Operations and audit](docs/operations.md) · [Chat plugins](docs/plugins.md) · [Troubleshooting](docs/operations.md#troubleshooting)
 - [How a team works](docs/workflow.md) · [Formats](docs/formats.md) · [Voting rules](docs/voting.md) · [Decisions and recovery](docs/decisions-and-recovery.md)
-- [Core decisions and trade-offs](docs/core-decisions.md) · Why Agora uses this workflow and where it can fail
-- Run `node agora.cjs --help`, `node agora.cjs help run` or `node agora.cjs --help --json` in the installed version.
-- [Contributing and running tests](.github/CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a bug or request a feature](https://github.com/senqx/Agora/issues/new/choose)
+- [Core decisions and trade-offs](docs/core-decisions.md) · Why Thingmote uses this workflow and where it can fail
+- Run `node thingmote.cjs --help`, `node thingmote.cjs help run` or `node thingmote.cjs --help --json` in the installed version.
+- [Contributing and running tests](.github/CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a bug or request a feature](https://github.com/senqx/Thingmote/issues/new/choose)
 - [Security and private reports](.github/SECURITY.md) · [Code of conduct](.github/CODE_OF_CONDUCT.md)
 
 Keep the service on loopback. Workspace data lives in `data/`. Back it up before upgrading. The first command after an upgrade from 0.1 moves older data into it. Check what your providers and plugins can see before sharing code. A fresh clone contains no private workspace history or credentials.
 
 ## License and authorship
 
-Agora was created by [senqx](https://github.com/senqx) and is licensed under the [Apache License 2.0](LICENSE). You can use, modify and distribute Agora, including commercially, under its terms.
+Thingmote was created by [senqx](https://github.com/senqx) and is licensed under the [Apache License 2.0](LICENSE). You can use, modify and distribute Thingmote, including commercially, under its terms.
 
 [Attribution](NOTICE) · [Project governance](.github/GOVERNANCE.md) · [Name and logo guidelines](.github/GOVERNANCE.md#name-and-logo)

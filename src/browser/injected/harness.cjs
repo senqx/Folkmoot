@@ -1,5 +1,5 @@
 'use strict'
-// Browser code. Agora never calls this function in Node. src/browser/checks.cjs serializes it with
+// Browser code. Thingmote never calls this function in Node. src/browser/checks.cjs serializes it with
 // Function.prototype.toString and injects it into the test frame, so it must be self-contained.
 //
 // Each case runs in its own opaque-origin frame. The page never receives shell access.
@@ -37,7 +37,7 @@ module.exports = function harness(index, key, steps, offset) {
     PlainEvent = Event,
     TouchPoint = window.Touch,
     TouchInput = window.TouchEvent
-  // Contract steps read plain data through window.agora. See src/workflow/scenarios.cjs.
+  // Contract steps read plain data through window.thingmote. See src/workflow/scenarios.cjs.
   const isArray = Array.isArray,
     keysOf = Object.keys,
     owns = Object.prototype.hasOwnProperty,
@@ -53,15 +53,15 @@ module.exports = function harness(index, key, steps, offset) {
   const css = (node, name) => call(styleValue, call(styleOf, window, [node]), [name])
   const isAction = op =>
     op === 'key' || op === 'input' || op === 'click' || op === 'fixture' || op === 'swipe' || op === 'load'
-  function agora() {
-    const api = window.agora
+  function thingmote() {
+    const api = window.thingmote
     if (!api || typeof api.load !== 'function' || typeof api.state !== 'function')
-      throw Fail('Missing window.agora.load() and window.agora.state()')
+      throw Fail('Missing window.thingmote.load() and window.thingmote.state()')
     return api
   }
   // A copy of the reported state, so later page code cannot change what was observed.
   function snapshot() {
-    const api = agora()
+    const api = thingmote()
     return decode(encode(call(api.state, api, [])) ?? 'null')
   }
   function stateAt(path) {
@@ -208,7 +208,7 @@ module.exports = function harness(index, key, steps, offset) {
                 continue
               }
               if (op === 'load') {
-                const api = agora()
+                const api = thingmote()
                 call(api.load, api, [decode(v)])
                 continue
               }

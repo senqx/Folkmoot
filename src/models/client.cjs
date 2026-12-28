@@ -225,7 +225,7 @@ function createModelClient({ session, actors, signal, gate, meter, recording, re
       )
       if (!body && !pool) {
         const llama = server === 'llama.cpp' || data.data?.some(m => m.owned_by === 'llamacpp')
-        let slots = Number(process.env.AGORA_MODEL_SLOTS)
+        let slots = Number(process.env.THINGMOTE_MODEL_SLOTS)
         if (!Number.isSafeInteger(slots) || slots < 1) {
           slots = llama ? 4 : actors.length
           if (llama) {

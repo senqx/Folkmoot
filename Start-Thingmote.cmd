@@ -7,5 +7,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node agora.cjs serve
+node thingmote.cjs serve
 if errorlevel 1 pause

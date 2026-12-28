@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
-    Agora · Workspace
+    Thingmote · Workspace
   </title>
   <style>
     :root {
@@ -695,7 +695,7 @@
       header .brand {
         font-size: 0;
       }
-      header .brand .agora-mark {
+      header .brand .thingmote-mark {
         margin: 0;
       }
       .teamGrid {
@@ -3248,7 +3248,7 @@
     }
   </style>
   <style>
-    .agora-mark {
+    .thingmote-mark {
       display: inline-block;
       position: relative;
       width: 32px;
@@ -3257,7 +3257,7 @@
       flex: none;
       margin-right: 8px;
     }
-    .agora-mark img {
+    .thingmote-mark img {
       position: absolute;
       width: 100%;
       height: 100%;
@@ -3265,7 +3265,7 @@
       left: 0;
       top: 0;
     }
-    .agora-mark.moving img {
+    .thingmote-mark.moving img {
       width: 158%;
       height: 158%;
       left: -29%;
@@ -3292,7 +3292,7 @@
       align-items: center;
       color: var(--ink);
     }
-    header .brandBar .agora-mark {
+    header .brandBar .thingmote-mark {
       margin-right: 14px;
     }
     header .brandBar .homeLink {
@@ -3325,7 +3325,7 @@
       header .brandBar .brand {
         font-size: 0;
       }
-      header .brandBar .agora-mark {
+      header .brandBar .thingmote-mark {
         margin: 0;
       }
       header #theme {
@@ -3453,7 +3453,7 @@
       header .brandBar .brand {
         font-size: 0;
       }
-      header .brandBar .agora-mark {
+      header .brandBar .thingmote-mark {
         margin: 0;
       }
       header .brandBar .globalNav .homeLink span {
@@ -3619,8 +3619,8 @@
   <div hidden id="moveMenu"></div>
   <header>
     <div class="brandBar">
-      <a aria-label="Agora home" class="brand" href="/#hub"
-        ><span class="agora-mark" aria-hidden="true"><img alt="" width="32" height="32" /></span>Agora</a
+      <a aria-label="Thingmote home" class="brand" href="/#hub"
+        ><span class="thingmote-mark" aria-hidden="true"><img alt="" width="32" height="32" /></span>Thingmote</a
       >
       <nav aria-label="Main navigation" class="globalNav">
         <a class="homeLink" href="/#hub" aria-label="Team Hub" title="Team Hub"
@@ -3698,7 +3698,7 @@
     <div id="queueHint"></div>
     <div id="quickSelection"></div>
     <div id="taskNav" aria-label="Team navigation">
-      <!--AGORA_REVIEW--><a href="#workspace" id="goMap">Workspace</a><a href="#tasks" id="goBoard">Tasks</a
+      <!--THINGMOTE_REVIEW--><a href="#workspace" id="goMap">Workspace</a><a href="#tasks" id="goBoard">Tasks</a
       ><a id="watchEntry" hidden style="display: none"></a>
     </div>
     <a id="workLibrary" aria-label="Team library" title="Team library"
@@ -3755,7 +3755,7 @@
     ><select id="ecoJob"></select
     ><b id="ecoSource"></b><span id="ecoCount"></span><span id="live"></span>
   </div>
-  <!--AGORA_BRAND-->
+  <!--THINGMOTE_BRAND-->
   <div class="row title">
     <div>
       <button id="workBack" onclick="tab(5)">← Workspace</button>
@@ -3912,7 +3912,7 @@
   </main>
   <dialog id="taskDialog" aria-labelledby="taskHeading"></dialog>
   <p>Local synthetic environment · <span id="stamp"></span> · Keep the service running when closing this tab.</p>
-  <!--AGORA_SHARED-->
+  <!--THINGMOTE_SHARED-->
   <script>
     const costFmt = x => Number(x.toPrecision(8)).toLocaleString('en-US', { maximumSignificantDigits: 8 })
     let optimizerLoaded = false,
@@ -4273,7 +4273,7 @@
         link = document.createElement('a')
       let data = t.agents.map(a => assignment(t, a)).join('\n\n==============================\n\n')
       link.href = URL.createObjectURL(new Blob([data], { type: 'text/plain;charset=utf-8' }))
-      link.download = 'Agora-assignments.txt'
+      link.download = 'Thingmote-assignments.txt'
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 1000)
     }
@@ -4531,11 +4531,11 @@
           : 'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z') +
         '"/></svg>' +
         (d ? 'Light' : 'Dark')
-      prefs.setItem('agora-theme', d ? 'dark' : 'light')
+      prefs.setItem('thingmote-theme', d ? 'dark' : 'light')
     }
     mode(
-      prefs.getItem('agora-theme')
-        ? prefs.getItem('agora-theme') === 'dark'
+      prefs.getItem('thingmote-theme')
+        ? prefs.getItem('thingmote-theme') === 'dark'
         : matchMedia('(prefers-color-scheme:dark)').matches
     )
     $('theme').onclick = () => mode(!document.documentElement.classList.contains('dark'))
@@ -5028,7 +5028,7 @@
         'Tasks',
         'Project files'
       ][n]
-      agoraTitle(currentPage, state?.teamName)
+      thingmoteTitle(currentPage, state?.teamName)
       text('heading', n === 5 && state ? state.teamName : currentPage)
       ecoView()
       drawBoard()
@@ -5053,7 +5053,7 @@
       }
       showOtherWork()
       text('workspaceName', /^team\s/i.test(d.teamName) ? d.teamName : 'Team ' + d.teamName)
-      agoraTitle(currentPage, d.teamName)
+      thingmoteTitle(currentPage, d.teamName)
       if (!$('pg5').hidden) text('heading', d.teamName)
       let { t, gate, comparison: c, curve } = d.model,
         r = gate.rows[t.task],
@@ -5352,7 +5352,7 @@
         }
     }
     async function command(c) {
-      return agoraWait(() => submitCommand(c))
+      return thingmoteWait(() => submitCommand(c))
     }
     async function submitCommand(c) {
       try {
@@ -5425,7 +5425,7 @@
         $('title').value = ''
     }
     async function poll() {
-      if (!state && !reading) return agoraWait(readState)
+      if (!state && !reading) return thingmoteWait(readState)
       return readState()
     }
     async function readState() {
@@ -6096,7 +6096,7 @@
         (n <= 24 && rings === 2 && !groups ? 240 : 0)
       const cx = width / 2,
         cy = height / 2
-      const key = 'agora-nodes-' + spaceId + '-0-' + (editable ? 'live' : 'replay')
+      const key = 'thingmote-nodes-' + spaceId + '-0-' + (editable ? 'live' : 'replay')
       let saved = {}
       try {
         saved = JSON.parse(prefs.getItem(key)) || {}
@@ -6850,7 +6850,7 @@
     function stopPlayback() {
       clearInterval(playTimer)
       playTimer = null
-      agoraBusy('play', false)
+      thingmoteBusy('play', false)
     }
     function followLive() {
       hubOpen = false
@@ -8062,7 +8062,7 @@
         .filter(Boolean)
         .join(' · ')
       return (
-        '<span class=modelCounts title="Generating means output has started. In flight means the model has not returned tokens. Queued requests are waiting in Agora.">' +
+        '<span class=modelCounts title="Generating means output has started. In flight means the model has not returned tokens. Queued requests are waiting in Thingmote.">' +
         esc(counts) +
         '</span>'
       )
@@ -8231,7 +8231,7 @@
         if (!r.ok) throw Error()
         cat = await r.json()
       } catch {
-        return mapNotice('Could not load the model list. Check that Agora is running and try again.')
+        return mapNotice('Could not load the model list. Check that Thingmote is running and try again.')
       }
       const team = cat.teams.find(x => x.id === +spaceId)
       if (!team) return mapNotice('This team is no longer available. Reload the page.')
@@ -8702,7 +8702,7 @@
                 followedProject() +
                 '-event-' +
                 e.id +
-                '.agora.json" href="/activity/' +
+                '.thingmote.json" href="/activity/' +
                 followedProject() +
                 '/' +
                 e.id +
@@ -8714,7 +8714,7 @@
                   e.id === journalData.events.at(-1).id
                 ? ' · <a download="project-' +
                   followedProject() +
-                  '-last.agora.json" href="/activity/' +
+                  '-last.thingmote.json" href="/activity/' +
                   followedProject() +
                   '/latest" title="Includes private ballots and project files">Save last completed step</a>'
                 : '') +
@@ -8794,7 +8794,7 @@
           ].includes(r.events?.at(-1)?.type)
         )
           window.refreshProjectTree?.()
-        window.agoraUpdate?.(r, id, activeProject()?.name || state?.development?.name)
+        window.thingmoteUpdate?.(r, id, activeProject()?.name || state?.development?.name)
         projectMode = !!selectedProject || !!r.running
         if (projectMode && r.actors && r.mesh && !watchOpen) {
           r.mesh.groups.forEach(g => expanded.add(g.id))
@@ -9023,15 +9023,15 @@
     }
 
     function ecoView() {
-      agoraBusy(
+      thingmoteBusy(
         'team',
         online &&
           state &&
           (state.optimizer?.status === 'running' ||
             (!state.paused && state.jobs.some(j => ['Working', 'Repair', 'Review', 'Verify'].includes(j.status))))
       )
-      agoraBusy('play', !!playTimer)
-      agoraBusy(
+      thingmoteBusy('play', !!playTimer)
+      thingmoteBusy(
         'project',
         !!journalData?.running && !journalData.paused && journalData.status !== 'Waiting for input' && projectMode
       )

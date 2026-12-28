@@ -1,16 +1,16 @@
 'use strict'
 
-// Optional Agora channel: a private Microsoft Teams channel whose only member is the operator.
-// Agora reads the operator's posts there and replies in the same channel through Microsoft Graph.
+// Optional Thingmote channel: a private Microsoft Teams channel whose only member is the operator.
+// Thingmote reads the operator's posts there and replies in the same channel through Microsoft Graph.
 //
-// Load it with AGORA_CHANNEL_MODULES=/absolute/path/to/examples/teams-channel.cjs and set, for team 4:
-//   AGORA_TEAMS_CHANNEL_4_TEAM     ID of the Teams team (its Microsoft 365 group)
-//   AGORA_TEAMS_CHANNEL_4_CHANNEL  ID of the private channel, 19:...@thread.tacv2
-//   AGORA_TEAMS_CHANNEL_4_USER     Microsoft Entra object ID of the operator
+// Load it with THINGMOTE_CHANNEL_MODULES=/absolute/path/to/examples/teams-channel.cjs and set, for team 4:
+//   THINGMOTE_TEAMS_CHANNEL_4_TEAM     ID of the Teams team (its Microsoft 365 group)
+//   THINGMOTE_TEAMS_CHANNEL_4_CHANNEL  ID of the private channel, 19:...@thread.tacv2
+//   THINGMOTE_TEAMS_CHANNEL_4_USER     Microsoft Entra object ID of the operator
 //
 // The delegated sign-in comes from a JSON token file with access_token, refresh_token, client_id,
 // tenant_id and expires_at in Unix seconds. The default is ~/.config/microsoft-graph/token.json.
-// Set AGORA_TEAMS_CHANNEL_TOKEN_FILE for another file. The token needs ChannelMessage.Read.All,
+// Set THINGMOTE_TEAMS_CHANNEL_TOKEN_FILE for another file. The token needs ChannelMessage.Read.All,
 // ChannelMessage.Send and ChannelMember.Read.All.
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -19,14 +19,14 @@ const path = require('node:path')
 
 const graph = 'https://graph.microsoft.com/v1.0'
 const tokenFile =
-  process.env.AGORA_TEAMS_CHANNEL_TOKEN_FILE || path.join(os.homedir(), '.config', 'microsoft-graph', 'token.json')
-// Agora posts as the operator, so its own messages come back on read. A card post has no text. Earlier text
-// posts start with the marker, an optional label and the team, for example "🤖 Agora · 🧭 Menu · Team 4 · …",
+  process.env.THINGMOTE_TEAMS_CHANNEL_TOKEN_FILE || path.join(os.homedir(), '.config', 'microsoft-graph', 'token.json')
+// Thingmote posts as the operator, so its own messages come back on read. A card post has no text. Earlier text
+// posts start with the marker, an optional label and the team, for example "🤖 Thingmote · 🧭 Menu · Team 4 · …",
 // or with the label alone, and are never read as instructions.
 const ownMessage =
-  /^(?:🤖 Agora · )?(?:(?:🔔 Update|📌 Team question|📌 Answer question|📝 Project decision|🧭 Menu|🧭 Agora menu|💬 Orchestrator chat) · |💬 )?Team \d+ · /u
-const marker = '🤖 Agora · '
-// Teams shows Agora's posts under the operator's name, so each one is a full-width Adaptive Card. Its border
+  /^(?:🤖 Thingmote · )?(?:(?:🔔 Update|📌 Team question|📌 Answer question|📝 Project decision|🧭 Menu|🧭 Thingmote menu|💬 Orchestrator chat) · |💬 )?Team \d+ · /u
+const marker = '🤖 Thingmote · '
+// Teams shows Thingmote's posts under the operator's name, so each one is a full-width Adaptive Card. Its border
 // shows where the message starts and ends, and a colored header names the purpose. Cards here only display
 // text. You answer with an ordinary post.
 const headerStyles = { '🔔': 'accent', '📌': 'warning', '📝': 'attention', '🧭': 'emphasis', '💬': 'accent' }
@@ -95,7 +95,7 @@ function card(text) {
   const lines = rest.slice(label.length).split('\n')
   const header = {
     type: 'TextBlock',
-    text: '🤖 Agora' + (label ? ' · ' + label.slice(0, -3) : ''),
+    text: '🤖 Thingmote' + (label ? ' · ' + label.slice(0, -3) : ''),
     weight: 'Bolder',
     wrap: true
   }
@@ -147,9 +147,9 @@ module.exports = {
     // Reads cover only the latest posts, so older IDs are no longer needed.
     if (posted.size > 500) posted.delete(posted.values().next().value)
   },
-  // Every post from the operator is addressed to this team. Agora's own messages return empty text.
+  // Every post from the operator is addressed to this team. Thingmote's own messages return empty text.
   async read(c, state, signal) {
-    const prefix = 'Agora ' + state.team + ':'
+    const prefix = 'Thingmote ' + state.team + ':'
     const page = await request('GET', channelPath(c) + '/messages?$top=10&$expand=replies', signal)
     return page.value
       .flatMap(m => [m, ...(m.replies || [])])

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Agora · Review Workspace</title>
+    <title>Thingmote · Review Workspace</title>
     <style>
       :root {
         color-scheme: light;
@@ -236,7 +236,7 @@
   </head>
   <body>
     <header>
-      <img id="logo" width="33" alt="" /><b>Agora</b><a href="/">Team Hub</a><span> / Review Workspace</span
+      <img id="logo" width="33" alt="" /><b>Thingmote</b><a href="/">Team Hub</a><span> / Review Workspace</span
       ><button class="push" id="theme">Theme</button>
     </header>
     <main>
@@ -281,15 +281,15 @@
       const el = id => document.getElementById(id)
       function theme(dark) {
         document.documentElement.classList.toggle('dark', dark)
-        el('logo').src = '/Agora-Iris-17-' + (dark ? 'dark' : 'light') + '.svg'
+        el('logo').src = '/Thingmote-Iris-17-' + (dark ? 'dark' : 'light') + '.svg'
         el('theme').textContent = dark ? 'Light mode' : 'Dark mode'
       }
-      const pref = localStorage.getItem('agora-theme')
+      const pref = localStorage.getItem('thingmote-theme')
       theme(pref ? pref === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches)
       el('theme').onclick = () => {
         const d = !document.documentElement.classList.contains('dark')
         theme(d)
-        localStorage.setItem('agora-theme', d ? 'dark' : 'light')
+        localStorage.setItem('thingmote-theme', d ? 'dark' : 'light')
       }
       let data, chosen, agent, last
       const pct = (n, m) => (m ? ((100 * n) / m).toFixed(1) + '%' : '—')

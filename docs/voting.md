@@ -6,7 +6,7 @@ Eligible agents review each decision privately. The author of a version does not
 
 ## Evidence
 
-Reviewers receive the requirements as E1, the complete source of the version as E2, and the measured browser results as E3. Every binding scenario has passed three runs before the vote, so E3 states what was measured. Use it for the behavior it covers and look for what it misses, such as behavior over time or a requirement that no scenario checks. Passing scenarios do not certify other inputs. Agora preserves the evidence for discussion and resolution.
+Reviewers receive the requirements as E1, the complete source of the version as E2, and the measured browser results as E3. Every binding scenario has passed three runs before the vote, so E3 states what was measured. Use it for the behavior it covers and look for what it misses, such as behavior over time or a requirement that no scenario checks. Passing scenarios do not certify other inputs. Thingmote preserves the evidence for discussion and resolution.
 
 ## Ballots
 
@@ -18,7 +18,7 @@ Each voter returns one JSON ballot that cites an evidence card, such as `E2` for
 | NO | The voter found a problem. A suggested fix is optional. | `{"vote":"NO","evidence":"E2","reason":"Reset leaves the old score visible.","correction":"Clear both scores."}` |
 | UNCERTAIN | The voter cannot judge the proposal and abstains. | `{"vote":"UNCERTAIN","evidence":"E1","reason":"The starting score is unspecified."}` |
 
-A malformed or truncated ballot gets one format retry. A second invalid response leaves the round incomplete. Agora never infers a vote from silence or an error.
+A malformed or truncated ballot gets one format retry. A second invalid response leaves the round incomplete. Thingmote never infers a vote from silence or an error.
 
 A NO is **proven** when it cites an executed test that failed. A release vote only starts after every test passes, so its objections are reasons for the next repair.
 
@@ -27,7 +27,7 @@ A NO is **proven** when it cites an executed test that failed. A release vote on
 A decision passes when at least 80% of all voters say YES and no voter has a proven NO. Abstentions count in the denominator.
 
 1. **First ballot.** With no verified blocker, at least 80% YES approves and at least 80% NO returns the proposal for revision. A lone unproven NO does not open discussion. A proven NO always does.
-2. **Discussion.** A split, or a proven NO, opens one anonymous exchange. Agora removes duplicate arguments and hides names, votes and totals. Each voter checks the arguments and gives a final private ballot with a reason in one model call. A proof that still stands on the final ballot returns the proposal for revision.
+2. **Discussion.** A split, or a proven NO, opens one anonymous exchange. Thingmote removes duplicate arguments and hides names, votes and totals. Each voter checks the arguments and gives a final private ballot with a reason in one model call. A proof that still stands on the final ballot returns the proposal for revision.
 3. **Orchestrator.** If neither side reaches 80% on the final ballot, an independent reviewer investigates. The orchestrator proposes a resolution and the team votes on it once.
 4. **User.** If the team rejects the proposal, or the vote is incomplete, the orchestrator asks you. Your answer is binding.
 
@@ -46,17 +46,17 @@ Mandatory checks apply throughout. A failed required check or a proven NO blocks
 
 Each session records its review policy. Under `panel-v1`, the default for new sessions, a team with more than four voters screens each version first. Four voters from different model families and roles give one private ballot each. The panel rotates with every version. Two or more NO votes return the version without a team vote. Otherwise every agent except the author votes under the rule above, so the panel never approves on its own. Its decision reads, for example, `Panel · returned · 0 yes · 4 no · 0 abstained`.
 
-A NO that did not stop a version can still be proven. This covers a lone NO in the panel and any NO in a full vote that approved. Agora asks that reviewer for one scenario that shows the problem and runs it three times in the browser. If it fails and [triage](workflow.md#task-workflow) keeps it, the version is returned and the scenario becomes a binding test. Sessions recorded as `independent-v1` keep the full vote alone.
+A NO that did not stop a version can still be proven. This covers a lone NO in the panel and any NO in a full vote that approved. Thingmote asks that reviewer for one scenario that shows the problem and runs it three times in the browser. If it fails and [triage](workflow.md#task-workflow) keeps it, the version is returned and the scenario becomes a binding test. Sessions recorded as `independent-v1` keep the full vote alone.
 
 ## Why this rule
 
-Agora is built for imperfect models. One weak voter can still notice a defect that every other voter missed, so verified failures take priority over vote counts. An unproven objection cannot veto alone, because a mistaken voter would then block correct work forever. A proven failure always blocks. Disagreement that the team cannot settle reaches a person instead of being decided by default. The trade-offs are recorded in [core decisions](core-decisions.md#voting).
+Thingmote is built for imperfect models. One weak voter can still notice a defect that every other voter missed, so verified failures take priority over vote counts. An unproven objection cannot veto alone, because a mistaken voter would then block correct work forever. A proven failure always blocks. Disagreement that the team cannot settle reaches a person instead of being decided by default. The trade-offs are recorded in [core decisions](core-decisions.md#voting).
 
 ## Records and reports
 
 New sessions record the protocol `deliberation-v3`. Every ballot prompt starts with the shared evidence and ends with the voter's focus, so a provider that caches prompt prefixes, such as llama.cpp, reads the evidence once per round. Sessions from `deliberation-v2` keep the focus first and replay unchanged.
 
-Each decision records every private ballot, the review reason and the outcome, for example `Approved · 12 yes · 3 no · 0 abstained`. Run `node agora.cjs audit PROJECT_ID` to replay the ballots and confirm that every outcome follows from them. Team activity shows the tokens each model used per activity.
+Each decision records every private ballot, the review reason and the outcome, for example `Approved · 12 yes · 3 no · 0 abstained`. Run `node thingmote.cjs audit PROJECT_ID` to replay the ballots and confirm that every outcome follows from them. Team activity shows the tokens each model used per activity.
 
 ## Earlier rules
 

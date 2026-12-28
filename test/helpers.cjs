@@ -7,7 +7,7 @@ const repo = path.resolve(__dirname, '..')
 // It is created inside the checkout (ignored by Git) and removed after the test.
 // load('storage') finds src/storage/storage.cjs. Module file names are unique.
 function installation(t) {
-  const root = fs.mkdtempSync(path.join(repo, 'agora-test-'))
+  const root = fs.mkdtempSync(path.join(repo, 'thingmote-test-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }))
   fs.cpSync(path.join(repo, 'src'), path.join(root, 'src'), { recursive: true })
   const modules = new Map(

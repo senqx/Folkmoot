@@ -2,7 +2,7 @@
 
 [Workflow](workflow.md) · [Voting](voting.md) · [CLI reference](cli.md)
 
-This page defines every format that the user, the orchestrator and the agents exchange in the [task workflow](workflow.md#task-workflow). Each one keeps messages short and checkable, so weak and strong models can follow it and Agora can verify the reply before anyone acts on it. Models receive a compact copy of the scenario reference from `src/workflow/scenarios.cjs`. A reply that breaks a format gets one retry with the exact error and is recorded as **Draft retry**.
+This page defines every format that the user, the orchestrator and the agents exchange in the [task workflow](workflow.md#task-workflow). Each one keeps messages short and checkable, so weak and strong models can follow it and Thingmote can verify the reply before anyone acts on it. Models receive a compact copy of the scenario reference from `src/workflow/scenarios.cjs`. A reply that breaks a format gets one retry with the exact error and is recorded as **Draft retry**.
 
 - [Acceptance tests](#acceptance-tests) · [Contract](#contract) · [Scenario](#scenario) · [Text form](#text-form) · [Browser steps](#browser-steps)
 - [Agent replies](#agent-replies) · [Tasks](#tasks) · [Ballots](#ballots) · [Questions to you](#questions-to-you)
@@ -10,7 +10,7 @@ This page defines every format that the user, the orchestrator and the agents ex
 
 ## Acceptance tests
 
-A project has one set of acceptance tests, a JSON object with a `contract` and a list of `scenarios`. The orchestrator drafts it from the brief and you approve it once. You can also supply your own with `node agora.cjs tests PROJECT FILE.json`. [examples/tests.2048.json](../examples/tests.2048.json) is a complete example for a 2048 game.
+A project has one set of acceptance tests, a JSON object with a `contract` and a list of `scenarios`. The orchestrator drafts it from the brief and you approve it once. You can also supply your own with `node thingmote.cjs tests PROJECT FILE.json`. [examples/tests.2048.json](../examples/tests.2048.json) is a complete example for a 2048 game.
 
 ```json
 {
@@ -25,8 +25,8 @@ The contract is the only interface a test may use. Developers and testers work f
 
 | Field | Meaning |
 | --- | --- |
-| `load` | Schema of the object passed to `window.agora.load(object)`. Required. Its type is `object`. |
-| `state` | Schema of the plain data returned by `window.agora.state()`. Required. Its type is `object`. |
+| `load` | Schema of the object passed to `window.thingmote.load(object)`. Required. Its type is `object`. |
+| `state` | Schema of the plain data returned by `window.thingmote.state()`. Required. Its type is `object`. |
 | `keys` | Key names a test may press, such as `ArrowLeft` or `Enter`. |
 | `controls` | Elements a test may click or type into, as `{"#new": "starts a new game"}`. |
 | `display` | Elements a test may read, as `{"#score": "current score"}`. |
@@ -35,8 +35,8 @@ Selectors are a single id, class or tag name, such as `#score`, `.tile` or `canv
 
 The page must follow these rules.
 
-- `window.agora.load(object)` replaces the whole state with the object, uses defaults for omitted fields and renders the result at once.
-- `window.agora.state()` returns a new plain JSON object that matches the `state` schema.
+- `window.thingmote.load(object)` replaces the whole state with the object, uses defaults for omitted fields and renders the result at once.
+- `window.thingmote.state()` returns a new plain JSON object that matches the `state` schema.
 - Keys arrive as `keydown` events on `document`. Controls and display elements carry exactly the listed selectors.
 - Every action changes the state synchronously. Animation may follow, but `state()` and the display already show the result.
 - Random and time-based behavior follows `load` fields that control it, such as `"spawn": false` for random tiles or a paused clock with a step key.
@@ -49,7 +49,7 @@ A scenario is one behavior in Given, When, Then form.
 | --- | --- |
 | `id` | Short and unique, such as `A1`. A letter followed by up to 15 letters, digits, dots, dashes or underscores. |
 | `title` | The behavior in a few words. At most 120 characters. |
-| `given` | Optional. The object for `window.agora.load`. It must match the contract's `load` schema. Without it the scenario starts from the page's initial state. |
+| `given` | Optional. The object for `window.thingmote.load`. It must match the contract's `load` schema. Without it the scenario starts from the page's initial state. |
 | `when` | Optional list of actions: `{"key":"ArrowLeft"}`, `{"click":"#new"}` or `{"input":["#size","4"]}`. |
 | `then` | One or more expectations, checked in order. |
 | `examples` | Optional table of cases. See below. |
@@ -82,7 +82,7 @@ Limits: 24 acceptance scenarios after expanding examples, 40 browser steps per s
 
 ### Text form
 
-People and models read scenarios in this form. You see it when you approve the tests, in `node agora.cjs tests PROJECT` and in every repair task.
+People and models read scenarios in this form. You see it when you approve the tests, in `node thingmote.cjs tests PROJECT` and in every repair task.
 
 ```text
 A1 · Equal tiles merge when sliding left
@@ -92,20 +92,20 @@ A1 · Equal tiles merge when sliding left
   Then score is 4
 ```
 
-The contract appears as a summary, for example `window.agora.load({board array, score integer, spawn boolean})`, followed by the keys, controls and display elements with their descriptions.
+The contract appears as a summary, for example `window.thingmote.load({board array, score integer, spawn boolean})`, followed by the keys, controls and display elements with their descriptions.
 
 ### Browser steps
 
-Agora compiles each scenario into steps for the isolated browser runner. Every session also adds contract cases that check the startup state and every `given` against the `state` schema. Approved suites are saved as `acceptance.json`, a list of `{"name": "...", "steps": [...]}`.
+Thingmote compiles each scenario into steps for the isolated browser runner. Every session also adds contract cases that check the startup state and every `given` against the `state` schema. Approved suites are saved as `acceptance.json`, a list of `{"name": "...", "steps": [...]}`.
 
 | Step | Effect |
 | --- | --- |
-| `["load","agora","{…}"]` | Calls `window.agora.load` with the JSON object. |
+| `["load","thingmote","{…}"]` | Calls `window.thingmote.load` with the JSON object. |
 | `["key","document","ArrowLeft"]` | Sends a `keydown` event. |
 | `["click","#new"]` and `["input","#size","4"]` | Clicks an element, or sets its value and sends `input` and `change`. |
 | `["state","board.0",[4,0,0,0]]` | Compares the value at a state path. |
 | `["near","rpm",50,3000]` | Compares a number within a tolerance. The tolerance comes before the expected value. |
-| `["schema","agora","{…}"]` | Checks the whole state against a schema. |
+| `["schema","thingmote","{…}"]` | Checks the whole state against a schema. |
 | `["text","#score","14"]`, `["visible","#over",true]`, `["count",".tile",2]` | Read the page. |
 
 A failure reads `Step 3 · board.0 expected [4,4,0,0] got [8,0,0,0]`. Suites saved by earlier versions can also contain `fixture`, `swipe`, `attr`, `remember` and `unchanged` steps, which `check` still runs.
@@ -124,7 +124,7 @@ Every reply is checked before it is used. JSON may be wrapped in a Markdown fenc
 | Triage agent | `{"value":VALUE,"reason":"one sentence"}`, the value that replaces `?` in the scenario. |
 | Orchestrator, triage | `{"decision":"keep","reason":"one sentence"}`. `keep` means the build is wrong, `drop` means the test is wrong and `ask` passes the question to you. |
 
-Agora renumbers team-written scenarios as `H<session>.<n>` for hidden tests and `X<session>.<n>` for the exploratory test, and drops any that repeat a binding scenario.
+Thingmote renumbers team-written scenarios as `H<session>.<n>` for hidden tests and `X<session>.<n>` for the exploratory test, and drops any that repeat a binding scenario.
 
 ## Tasks
 
@@ -143,7 +143,7 @@ A review objection appears as `Reviewer: …` with the voter's reason. A task en
 
 ## Ballots
 
-Voters answer one question with a private JSON ballot. Each ballot cites one evidence card: `E1` requirements, `E2` the submission, `E3` measured browser results and `E4` tests when present. Agora keeps the first 220 characters of a reason.
+Voters answer one question with a private JSON ballot. Each ballot cites one evidence card: `E1` requirements, `E2` the submission, `E3` measured browser results and `E4` tests when present. Thingmote keeps the first 220 characters of a reason.
 
 ```json
 {"vote":"YES","evidence":"E2","reason":"Merges, scoring and game over follow the brief."}
@@ -156,7 +156,7 @@ Voters answer one question with a private JSON ballot. Each ballot cites one evi
 
 ## Questions to you
 
-The team asks only for decisions it cannot make from the brief. Each question offers choices and a free-text answer. Answer in Workspace chat, with `node agora.cjs answer PROJECT REQUEST "TEXT"` or through a [chat plugin](plugins.md).
+The team asks only for decisions it cannot make from the brief. Each question offers choices and a free-text answer. Answer in Workspace chat, with `node thingmote.cjs answer PROJECT REQUEST "TEXT"` or through a [chat plugin](plugins.md).
 
 A reply picks a choice by its number, such as `2`, or by its opening words, such as `approve`, `stop`, `drop` or `keep the test`. Any other reply is a free-text answer. The same rule applies to the orchestrator's clarifying questions. The receipt shows the answer the team received.
 
@@ -177,14 +177,14 @@ A reply picks a choice by its number, such as `2`, or by its opening words, such
 | `artifacts/SESSION/tests.json` | The acceptance tests this session used. |
 | `artifacts/SESSION/vN.html` | Each submitted version. |
 | `artifacts/SESSION/regression.json` | The contract, every binding scenario at approval and `added`, the ids of the team-written ones. The next session keeps the team-written scenarios that still fit the contract. |
-| `artifacts/SESSION/acceptance.json` | The approved browser suite. `node agora.cjs check PROJECT` runs it again. |
+| `artifacts/SESSION/acceptance.json` | The approved browser suite. `node thingmote.cjs check PROJECT` runs it again. |
 | `artifacts/SESSION/README.md` | Launch instructions and the SHA-256 of the approved version. |
 
 `artifacts` is `data/projects/ID/artifacts`.
 
 ## Token report
 
-Each session records the tokens providers report for every model call, including retries. `node agora.cjs audit PROJECT`, `status` and **Team activity** show the report.
+Each session records the tokens providers report for every model call, including retries. `node thingmote.cjs audit PROJECT`, `status` and **Team activity** show the report.
 
 ```json
 {

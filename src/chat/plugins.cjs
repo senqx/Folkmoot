@@ -39,7 +39,8 @@ const choices = ({ code, options }) =>
       ]
     : ['Approve', 'Reject'].map(label => ({ label, value: label.toLowerCase() + ' ' + code }))
 const decision = /^(?:(approve|reject) [a-f0-9]{12}|pick [a-f0-9]{8} (?:[1-9]\d*|other))$/
-const actionId = value => 'agora_' + (value.startsWith('pick ') ? 'pick_' + value.split(' ')[2] : value.split(' ')[0])
+const actionId = value =>
+  'thingmote_' + (value.startsWith('pick ') ? 'pick_' + value.split(' ')[2] : value.split(' ')[0])
 async function teamsCard(url, text, buttons, signal) {
   const { team } = buttons
   if (new URL(url).protocol !== 'https:') throw Error('Use an HTTPS workflow URL.')
@@ -50,7 +51,7 @@ async function teamsCard(url, text, buttons, signal) {
     actions: choices(buttons).map(({ label, value }) => ({
       type: 'Action.Submit',
       title: label,
-      data: { reply: 'Agora ' + team + ': ' + value }
+      data: { reply: 'Thingmote ' + team + ': ' + value }
     }))
   }
   const response = await fetch(url, {
@@ -114,13 +115,13 @@ async function slackSocket(token, c, receive, signal) {
 // personal notes or the application's own messages into the model.
 function selfNote(text, team) {
   const body = text.trim()
-  if (body.startsWith('Agora ' + team + ':')) return body
-  const addressed = /^Agora[, :]+([^\d][\s\S]*)$/i.exec(body)
-  return addressed ? 'Agora ' + team + ': ' + addressed[1].trim() : ''
+  if (body.startsWith('Thingmote ' + team + ':')) return body
+  const addressed = /^Thingmote[, :]+([^\d][\s\S]*)$/i.exec(body)
+  return addressed ? 'Thingmote ' + team + ': ' + addressed[1].trim() : ''
 }
-// Every channel uses the same labels, commands and replies. Each message Agora delivers starts with
+// Every channel uses the same labels, commands and replies. Each message Thingmote delivers starts with
 // the marker, so it stands apart from the operator's own messages. A label names its purpose.
-const marker = '🤖 Agora · '
+const marker = '🤖 Thingmote · '
 const labels = {
   update: '🔔 Update · ',
   question: '📌 Team question · ',
@@ -131,10 +132,10 @@ const labels = {
   answer: '📌 Answer question · '
 }
 const hasLabel = text => Object.values(labels).some(label => text.startsWith(label))
-// Agora's own messages start with the marker, an optional label and the team. Some channels show them as
+// Thingmote's own messages start with the marker, an optional label and the team. Some channels show them as
 // sent by the operator, so they must never be read back as requests. The labels contain no regular expression syntax.
 const ownMessage = new RegExp(
-  '^(?:Agora \\d+:|(?:' + marker + ')?(?:' + Object.values(labels).join('|') + ')?Team \\d+ ·)',
+  '^(?:Thingmote \\d+:|(?:' + marker + ')?(?:' + Object.values(labels).join('|') + ')?Team \\d+ ·)',
   'iu'
 )
 const readOnly = '⚠️ Read-only channel. Use /status, /projects or /teams.'
@@ -198,7 +199,7 @@ const builtins = [
         c.TOKEN,
         {
           message: {
-            subject: 'Agora team update',
+            subject: 'Thingmote team update',
             body: { contentType: 'Text', content: text },
             toRecipients: [{ emailAddress: { address: c.EMAIL } }]
           }
@@ -219,12 +220,12 @@ const builtins = [
         .filter(
           m =>
             m.from?.emailAddress?.address?.toLowerCase() === c.EMAIL.toLowerCase() &&
-            m.subject?.trim() === 'Agora ' + state.team
+            m.subject?.trim() === 'Thingmote ' + state.team
         )
         .map(m => ({
           id: m.id,
           time: Date.parse(m.receivedDateTime),
-          text: 'Agora ' + state.team + ': ' + m.body.content.trim()
+          text: 'Thingmote ' + state.team + ': ' + m.body.content.trim()
         }))
     }
   },
@@ -299,7 +300,7 @@ const builtins = [
             chat: q.message.chat,
             from: q.from,
             date: Date.now() / 1000,
-            text: 'Agora ' + state.team + ': ' + q.data
+            text: 'Thingmote ' + state.team + ': ' + q.data
           }
       }
       return list.result.map(u => {
@@ -367,10 +368,10 @@ function create({
   atomic,
   env = process.env,
   providers = builtins,
-  file = path.join(data, 'agora.plugins.json')
+  file = path.join(data, 'thingmote.plugins.json')
 }) {
   const modules = [...providers]
-  for (const filename of (env.AGORA_CHANNEL_MODULES || '').split(path.delimiter).filter(Boolean)) {
+  for (const filename of (env.THINGMOTE_CHANNEL_MODULES || '').split(path.delimiter).filter(Boolean)) {
     if (!path.isAbsolute(filename)) throw Error('Use absolute channel module paths')
     modules.push(require(filename))
   }
@@ -392,13 +393,17 @@ function create({
     pending = new Set()
   const config = (p, team) => {
     const c = Object.fromEntries(
-      p.fields.map(k => [k, env['AGORA_' + p.id.toUpperCase() + '_' + team + '_' + k]?.trim()])
+      p.fields.map(k => [k, env['THINGMOTE_' + p.id.toUpperCase() + '_' + team + '_' + k]?.trim()])
     )
-    if (p.id === 'teams' && env['AGORA_TEAMS_' + team + '_SELF'] === '1') c.SELF = true
+    if (p.id === 'teams' && env['THINGMOTE_TEAMS_' + team + '_SELF'] === '1') c.SELF = true
     return c
   }
   function identity(p, team) {
-    return policy.identity(p, config(p, team), env['AGORA_' + p.id.toUpperCase() + '_' + team + '_OPERATOR']?.trim())
+    return policy.identity(
+      p,
+      config(p, team),
+      env['THINGMOTE_' + p.id.toUpperCase() + '_' + team + '_OPERATOR']?.trim()
+    )
   }
   function choose(team, { id, operator, previous, confirm, clear = false }) {
     const p = plugins.get(id)
@@ -450,7 +455,7 @@ function create({
         paused = db.$preferences?.[team]?.[p.id],
         s = policy.matches(stored, who) ? stored : null,
         c = config(p, team)
-      const missing = p.fields.filter(k => !c[k]).map(k => 'AGORA_' + p.id.toUpperCase() + '_' + team + '_' + k)
+      const missing = p.fields.filter(k => !c[k]).map(k => 'THINGMOTE_' + p.id.toUpperCase() + '_' + team + '_' + k)
       return {
         id: p.id,
         name: p.name,
@@ -481,7 +486,7 @@ function create({
       throw Error('Select a supported private chat for remote answers.')
     if (typeof control !== 'boolean' || (control && !directions))
       throw Error('Project control requires a private answer channel.')
-    if (enabled && entry.missing.length) throw Error('Set the listed environment variables and restart Agora.')
+    if (enabled && entry.missing.length) throw Error('Set the listed environment variables and restart Thingmote.')
     if (revision !== undefined && revision !== entry.revision) throw Error('Primary changed. Reload before saving.')
     if (enabled && (directions || control) && !entry.primary)
       throw Error('Select this account as primary in Team Hub before granting write access.')
@@ -566,7 +571,7 @@ function create({
         team +
         ' · ' +
         (q === followups.get(s) ? 'Orchestrator' : q.projectName + ' · Question #' + q.id)
-      // A long question goes out in parts, so it can be read in full and answered away from Agora.
+      // A long question goes out in parts, so it can be read in full and answered away from Thingmote.
       const parts = []
       for (let rest = body; rest;) {
         const newline = rest.lastIndexOf('\n', 2900)
@@ -684,7 +689,7 @@ function create({
   function propose(s, result) {
     const code = require('node:crypto').randomBytes(6).toString('hex')
     const preview = result.text + '\n\nReply approve or reject.'
-    if (preview.length > 3300) return '⚠️ Proposal too long to preview safely. Review it in Agora.'
+    if (preview.length > 3300) return '⚠️ Proposal too long to preview safely. Review it in Thingmote.'
     previews.set(s, { code, decide: result.decide, text: result.text, preview })
     return preview
   }
@@ -719,9 +724,9 @@ function create({
       const preview = previews.get(s)
       const token =
         id === 'slack'
-          ? env['AGORA_SLACK_' + team + '_APP_TOKEN']
+          ? env['THINGMOTE_SLACK_' + team + '_APP_TOKEN']
           : id === 'teams'
-            ? env['AGORA_TEAMS_' + team + '_FLOW_URL']
+            ? env['THINGMOTE_TEAMS_' + team + '_FLOW_URL']
             : null
       const interactive = (id === 'telegram' || !!token) && builtins.includes(p)
       const buttons = policy.primary(db, s) && interactive && (preview || pendingQuestions(team, s).length)
@@ -814,7 +819,7 @@ function create({
           save()
         }
         if (!Number.isFinite(m.time) || m.time < s.since || !m.id || s.seen.includes(m.id)) continue
-        const prefix = 'Agora ' + team + ':'
+        const prefix = 'Thingmote ' + team + ':'
         if (typeof m.text !== 'string') continue
         const addressed = m.text.startsWith(prefix)
         const privateChat =
@@ -828,7 +833,7 @@ function create({
         try {
           response = await converse(team, s, text, alive, m.time)
         } catch (error) {
-          // The same reason the built-in chat shows. Internal errors stay in the Agora terminal.
+          // The same reason the built-in chat shows. Internal errors stay in the Thingmote terminal.
           const [status, reason] = failure(error)
           if (status >= 500) console.error('Chat plugin message failed:', error?.stack || error)
           response = '⚠️ ' + reason
