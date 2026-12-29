@@ -32,9 +32,11 @@ module.exports = function harness(index, key, steps, offset) {
     styleValue = CSSStyleDeclaration.prototype.getPropertyValue
   const trim = String.prototype.trim,
     cut = String.prototype.slice
-  const fire = EventTarget.prototype.dispatchEvent
+  const fire = EventTarget.prototype.dispatchEvent,
+    clickOf = HTMLElement.prototype.click
   const KeyEvent = KeyboardEvent,
     PlainEvent = Event,
+    PointerInput = MouseEvent,
     TouchPoint = window.Touch,
     TouchInput = window.TouchEvent
   // Contract steps read plain data through window.thingmote. See src/workflow/scenarios.cjs.
@@ -44,7 +46,7 @@ module.exports = function harness(index, key, steps, offset) {
     absolute = Math.abs,
     finite = Number.isFinite,
     whole = Number.isInteger,
-    splitText = String.prototype.split
+    indexOf = String.prototype.indexOf
   const all = selector => call(queryAll, doc, [selector])
   const count = nodes => call(listLength, nodes, [])
   const first = nodes => (count(nodes) ? call(listItem, nodes, [0]) : undefined)
@@ -64,14 +66,32 @@ module.exports = function harness(index, key, steps, offset) {
     const api = thingmote()
     return decode(encode(call(api.state, api, [])) ?? 'null')
   }
+  // Walk the dotted path without String.prototype.split, which consults a patchable Symbol.split
+  // in some engines, and without building an array.
   function stateAt(path) {
-    let value = snapshot()
-    const parts = call(splitText, path, ['.'])
-    for (let i = 0, n = parts.length; i < n; i++) {
-      if (value === null || typeof value !== 'object' || !call(owns, value, [parts[i]])) return undefined
-      value = value[parts[i]]
+    let value = snapshot(),
+      from = 0
+    for (;;) {
+      const dot = call(indexOf, path, ['.', from])
+      const part = dot < 0 ? call(cut, path, [from]) : call(cut, path, [from, dot])
+      if (value === null || typeof value !== 'object' || !call(owns, value, [part])) return undefined
+      value = value[part]
+      if (dot < 0) return value
+      from = dot + 1
     }
-    return value
+  }
+  // JSON text of plain data. JSON.stringify would call a toJSON that page code added to
+  // Object.prototype or Array.prototype with the expected value, so only primitives reach it.
+  function show(value) {
+    if (value === null || typeof value !== 'object') return encode(value) ?? 'null'
+    let out = ''
+    if (isArray(value)) {
+      for (let i = 0, n = value.length; i < n; i++) out += (i ? ',' : '') + show(value[i])
+      return '[' + out + ']'
+    }
+    const names = keysOf(value)
+    for (let i = 0, n = names.length; i < n; i++) out += (i ? ',' : '') + encode(names[i]) + ':' + show(value[names[i]])
+    return '{' + out + '}'
   }
   function same(a, b) {
     if (a === b) return true
@@ -223,10 +243,10 @@ module.exports = function harness(index, key, steps, offset) {
                     problem =
                       selector +
                       ' expected ' +
-                      encode(op === 'near' ? w : v) +
+                      short(show(op === 'near' ? w : v), 200) +
                       (op === 'near' ? ' within ' + v : '') +
                       ' got ' +
-                      short(encode(got ?? null), 130)
+                      short(show(got ?? null), 200)
                 }
                 if (problem) {
                   assertionStep = at
@@ -280,7 +300,12 @@ module.exports = function harness(index, key, steps, offset) {
                 continue
               }
               if (op === 'click') {
-                el.click()
+                // click() exists only on HTML elements. An SVG or MathML control gets the same event.
+                try {
+                  call(clickOf, el, [])
+                } catch {
+                  call(fire, el, [new PointerInput('click', { bubbles: true, cancelable: true, composed: true })])
+                }
                 continue
               }
               if (op === 'input') {
@@ -307,7 +332,7 @@ module.exports = function harness(index, key, steps, offset) {
                 error:
                   (at ? 'Step ' + at : 'Startup') +
                   ' · ' +
-                  short(e?.message ?? e, 220) +
+                  short(e?.message ?? e, 560) +
                   (traced > 1 ? ' | ' + last[1] + ' trace: ' + short(trace, 270) : '')
               },
               '*'

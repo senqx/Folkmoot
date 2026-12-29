@@ -596,7 +596,8 @@
         try {
           seen = localStorage.getItem(readKey + notice.project) || seen
         } catch {}
-        alert.hidden = seen === notice.key
+        // A question the team is still waiting on stays flagged until it is answered.
+        alert.hidden = !notice.question && seen === notice.key
         if (!alert.hidden) {
           alert.textContent = notice.label
           el('Launch').classList.add('unread')

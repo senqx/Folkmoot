@@ -127,6 +127,8 @@ function createEngine(file, meta, latestRun, hub) {
         d.limit <= 10 &&
         Number.isInteger(d.role) &&
         d.s.roles[d.role] &&
+        // A repair needs an author, so some agent must hold the repair role.
+        d.s.agents.some(a => a.role === d.role) &&
         typeof d.floor === 'boolean' &&
         Number.isFinite(d.repair) &&
         d.repair >= 0 &&

@@ -108,7 +108,7 @@ Thingmote compiles each scenario into steps for the isolated browser runner. Eve
 | `["schema","thingmote","{…}"]` | Checks the whole state against a schema. |
 | `["text","#score","14"]`, `["visible","#over",true]`, `["count",".tile",2]` | Read the page. |
 
-A failure reads `Step 3 · board.0 expected [4,4,0,0] got [8,0,0,0]`. Suites saved by earlier versions can also contain `fixture`, `swipe`, `attr`, `remember` and `unchanged` steps, which `check` still runs.
+A failure reads `Step 3 · board.0 expected [4,4,0,0] got [8,0,0,0]`. Each value shows its first 200 characters. A page that never finishes loading, for example because of an endless loop, fails every case it did not report with `Startup · The page did not finish loading or stopped responding.` Suites saved by earlier versions can also contain `fixture`, `swipe`, `attr`, `remember` and `unchanged` steps, which `check` still runs.
 
 ## Agent replies
 
@@ -116,7 +116,7 @@ Every reply is checked before it is used. JSON may be wrapped in a Markdown fenc
 
 | Who | Reply |
 | --- | --- |
-| Orchestrator, acceptance draft | `{"contract":{…},"scenarios":[…]}` with 6 to 16 scenarios. Three attempts. |
+| Orchestrator, acceptance draft | `{"contract":{…},"scenarios":[…]}` The orchestrator is asked for 6 to 16 scenarios, and up to 24 are accepted once example rows are expanded. Three attempts. |
 | Acceptance check | `{"values":[…]}`, one predicted value for every expectation. The scenarios show each expected value as a numbered blank, `?1`, `?2` and so on, and the values follow that order. |
 | Developer | One complete HTML document with inline CSS and JavaScript and no external resources. Nothing before or after it. Two attempts per build. |
 | Tester, hidden scenarios | `{"scenarios":[…]}` with 1 to 4 scenarios, each with exactly one expectation. |
@@ -158,7 +158,7 @@ Voters answer one question with a private JSON ballot. Each ballot cites one evi
 
 The team asks only for decisions it cannot make from the brief. Each question offers choices and a free-text answer. Answer in Workspace chat, with `node thingmote.cjs answer PROJECT REQUEST "TEXT"` or through a [chat plugin](plugins.md).
 
-A reply picks a choice by its number, such as `2`, or by its opening words, such as `approve`, `stop`, `drop` or `keep the test`. Any other reply is a free-text answer. The same rule applies to the orchestrator's clarifying questions. The receipt shows the answer the team received.
+A reply picks a choice by its number, such as `2`, or by its opening words, such as `approve`, `stop`, `drop` or `keep the test`. In new sessions a bare `yes` or `ok` approves the acceptance tests, keeps a hidden test or continues with more builds, and a bare `no` drops the hidden test or stops the session at the build question, where `stop` works as well. Any other reply is a free-text answer. The same rule applies to the orchestrator's clarifying questions. The receipt shows the answer the team received.
 
 | Question | Choices | A free-text answer |
 | --- | --- | --- |
@@ -194,7 +194,7 @@ Each session records the tokens providers report for every model call, including
 }
 ```
 
-Task sessions use the activities `Acceptance tests`, `Implementation`, `Hidden tests`, `Exploratory QA`, `Triage`, `Voting` and `Discussion`. `cached` is the part of `input` that the provider read from its prompt cache, which costs less. Reviewers receive the same evidence first and their own focus after it, so most of a ballot's input can come from the cache. `missing` counts calls whose provider reported no usage.
+Task sessions use the activities `Acceptance tests`, `Implementation`, `Investigation`, `Hidden tests`, `Exploratory QA`, `Triage`, `Voting` and `Discussion`. `cached` is the part of `input` that the provider read from its prompt cache, which costs less. Reviewers receive the same evidence first and their own focus after it, so most of a ballot's input can come from the cache. `missing` counts calls whose provider reported no usage.
 
 ## Formats described elsewhere
 

@@ -8,7 +8,8 @@
 //   display                    visible elements a test may read
 // A scenario uses only the contract, so a tester can write it without the code.
 const { consistent } = require('../browser/checks.cjs')
-const limits = { scenarios: 24, steps: 40, title: 120, load: 2000, path: 120, selector: 120 }
+// text and schema match what the browser runner accepts in src/browser/checks.cjs.
+const limits = { scenarios: 24, steps: 40, title: 120, load: 2000, path: 120, selector: 120, text: 180, schema: 8000 }
 const types = ['object', 'array', 'number', 'integer', 'string', 'boolean', 'null']
 const keywords = [
   'type',
@@ -125,6 +126,11 @@ function validateContract(contract) {
   checkSchema(contract.load, 'load')
   checkSchema(contract.state, 'state')
   check(contract.load.type === 'object' && contract.state.type === 'object', 'load and state must describe objects.')
+  // The browser runner refuses a larger state schema (src/browser/checks.cjs).
+  check(
+    JSON.stringify(contract.state).length <= limits.schema,
+    'The state schema is too large. Describe fewer fields or use shorter descriptions.'
+  )
   check(Array.isArray(contract.keys ?? []), 'keys must be a list of key names.')
   for (const key of contract.keys ?? [])
     check(typeof key === 'string' && key.length <= 30, 'Use key names like ArrowLeft.')
@@ -187,8 +193,12 @@ function validateScenario(s, contract) {
       check(Object.hasOwn(controls, step.click), at + ' clicks ' + step.click + ' outside the contract.')
     else if ('input' in step)
       check(
-        Array.isArray(step.input) && step.input.length === 2 && Object.hasOwn(controls, step.input[0]),
-        at + ' input needs [selector, value] with a contract control.'
+        Array.isArray(step.input) &&
+          step.input.length === 2 &&
+          Object.hasOwn(controls, step.input[0]) &&
+          ['string', 'number'].includes(typeof step.input[1]) &&
+          String(step.input[1]).length <= limits.text,
+        at + ' input needs [selector, value] with a contract control and a value of at most 180 characters.'
       )
     else throw Error(at + ' when steps are key, click or input.')
   }
@@ -239,13 +249,18 @@ function validateScenario(s, contract) {
         at + ' reads ' + expect[kind] + ' outside the contract.'
       )
       const valid = {
-        text: typeof expect.equals === 'string',
+        text: typeof expect.equals === 'string' && expect.equals.length <= limits.text,
         visible: typeof expect.equals === 'boolean',
         count: Number.isInteger(expect.equals) && expect.equals >= 0
       }
       check(
         valid[kind],
-        at + ' ' + kind + ' needs a ' + { text: 'string', visible: 'boolean', count: 'whole number' }[kind] + '.'
+        at +
+          ' ' +
+          kind +
+          ' needs a ' +
+          { text: 'string of at most 180 characters', visible: 'boolean', count: 'whole number' }[kind] +
+          '.'
       )
     }
   }

@@ -74,7 +74,14 @@ function createHub({ host, instance, pages }) {
   }
   // A team engine reads hub state through this narrow view.
   const engineContext = { host, pages, shelf, shared, projects: () => projects }
-  for (let t of teams) if (t.status === 'live') bootstrap(t)
+  // One unreadable team must not keep every other team offline. It shows as Off.
+  for (let t of teams)
+    if (t.status === 'live')
+      try {
+        bootstrap(t)
+      } catch (error) {
+        console.error('Team %d could not be loaded at startup. %s', t.id, error.message)
+      }
   function describe(t) {
     let e = engines.get(t.id)
     const { library, ...info } = t
@@ -182,6 +189,8 @@ function createHub({ host, instance, pages }) {
       !projects.some(p => p.team === t.id && liveRuns.has(p.id)),
       'Stop development before deleting the team.'
     )
+    // An interrupted session can resume only with this team.
+    requireThat(!interruptedFor(t.id), 'Resume or discard the interrupted project before deleting the team.')
     requireThat(c.confirm === t.name, 'Type the exact team name.')
     const engine = engines.get(t.id)
     const file = teamFile(t),
@@ -675,10 +684,11 @@ function createHub({ host, instance, pages }) {
         goodText(p.name, 70) && goodText(p.brief, 1200) && typeof p.criteria === 'string' && p.criteria.length <= 500,
         'Provide a name and a brief.'
       )
-      storage.dir('projects', String(p.id))
       next.push(p)
       record('Project created')
       if (c.team != null) assign(c.team)
+      // Only an accepted project gets a folder. A leftover one would block Open activity for this ID.
+      storage.dir('projects', String(p.id))
     } else if (c.action === 'assign' && p.status === 'Unassigned') assign(c.team)
     else if (c.action === 'answer' && p.status === 'Clarifying') {
       const brief = p.brief.trim().length < 15
@@ -695,6 +705,11 @@ function createHub({ host, instance, pages }) {
       (c.action === 'finish' && p.status === 'Active')
     ) {
       requireThat(!liveRuns.has(p.id), 'Stop or finish development first.')
+      // A closed project can neither resume nor discard its interruption, which would keep the team locked.
+      requireThat(
+        !lastActivity.get(p.id)?.workflow.actions.includes('recover'),
+        'Resume or stop the interrupted session first.'
+      )
       requireThat(!engines.get(p.team)?.projectWork(p.id), 'Finish the outstanding project tasks first.')
       p.status = c.action === 'archive' ? 'Archived' : 'Finished'
       record(p.status)
@@ -768,7 +783,7 @@ function createHub({ host, instance, pages }) {
     const dest = storage.project(p.id),
       dir = storage.safe('library', 'team-' + id)
     requireThat(
-      !fs.existsSync(dest) && !fs.existsSync(teamFile(t)) && !fs.existsSync(dir),
+      (!fs.existsSync(dest) || !fs.readdirSync(dest).length) && !fs.existsSync(teamFile(t)) && !fs.existsSync(dir),
       'Destination is already in use.'
     )
     const slot = teams.findIndex(row => row.id === id),
@@ -900,6 +915,8 @@ function createHub({ host, instance, pages }) {
     }
     if (c.op === 'stop' || c.op === 'suspend') {
       requireThat(liveRuns.has(p.id), 'No running job')
+      // A stop approved for an earlier session must not end the one that followed it.
+      if (c.op === 'stop') requireThat(c.session == null || c.session === live.session, 'The active session changed.')
       if (c.op === 'suspend') {
         requireThat(c.session === journal(p.id)?.sessions.at(-1)?.id, 'The active session changed.')
         liveRuns.get(p.id).suspend = true
@@ -968,6 +985,7 @@ function createHub({ host, instance, pages }) {
       workflowPolicy: 'tasks-v1',
       repairPolicy: 'investigate-v1',
       acceptancePolicy: 'all-values-v1',
+      directionPolicy: 'plain-words-v1',
       reviewPolicy: 'independent-v1',
       votingProtocol: voting.protocol,
       votingPolicy: 'consensus',
@@ -1072,6 +1090,7 @@ function createHub({ host, instance, pages }) {
     }
     const meter = activity.utilization([0, ...actors.map(a => a.id)], undefined, session.utilization)
     controller.restoring = restoring
+    controller.session = session.id
     const gate = activity.pauseGate(controller.signal)
     controller.setPaused = (paused, id) => {
       requireThat(id === session.id, 'The active session changed. Refresh the project.')
@@ -1080,7 +1099,16 @@ function createHub({ host, instance, pages }) {
         else gate.resume()
         meter.pause(paused)
         r.paused = paused
-        save()
+        try {
+          save()
+        } catch (error) {
+          // Keep the gate and the offered actions in step when the journal cannot be written.
+          if (paused) gate.resume()
+          else gate.pause()
+          meter.pause(!paused)
+          r.paused = !paused
+          throw error
+        }
       }
       return { ok: true, paused }
     }
@@ -1104,17 +1132,25 @@ function createHub({ host, instance, pages }) {
     async function postToProject(...messages) {
       // A chat turn holds its own copy of this file across a model call. One can
       // start while the session is paused, so check again after the pause ends.
-      do {
-        while (assistant.isBusy(p.team) && !controller.signal.aborted)
-          await new Promise(resolve => setTimeout(resolve, 150))
-        await gate.wait()
-      } while (assistant.isBusy(p.team) && !controller.signal.aborted)
-      const db = fs.existsSync(localChat) ? JSON.parse(fs.readFileSync(localChat, 'utf8')) : {}
-      const rows = (db[p.id] ??= [])
-      if (messages.at(-1)?.receipt && rows.some(row => row.receipt === messages.at(-1).receipt)) return
-      rows.push(...messages)
-      rows.splice(0, Math.max(0, rows.length - 100))
-      atomic(localChat, db)
+      // A replay must not wait on a timer, or its next recorded step would find no event.
+      if (!recording?.replaying)
+        do {
+          while (assistant.isBusy(p.team) && !controller.signal.aborted)
+            await new Promise(resolve => setTimeout(resolve, 150))
+          await gate.wait()
+        } while (assistant.isBusy(p.team) && !controller.signal.aborted)
+      // The chat copy is a convenience. The journal already holds the message, so a damaged
+      // or locked chat file must not turn an approved or answered session into a stopped one.
+      try {
+        const db = fs.existsSync(localChat) ? JSON.parse(fs.readFileSync(localChat, 'utf8')) : {}
+        const rows = (db[p.id] ??= [])
+        if (messages.at(-1)?.receipt && rows.some(row => row.receipt === messages.at(-1).receipt)) return
+        rows.push(...messages)
+        rows.splice(0, Math.max(0, rows.length - 100))
+        atomic(localChat, db)
+      } catch (error) {
+        console.error('Could not copy a message of project %d to chat. %s', p.id, error.message)
+      }
     }
     async function askUser(actor, text, details) {
       const request = r.events.length + 1
@@ -1176,8 +1212,11 @@ function createHub({ host, instance, pages }) {
     const write = (name, body) => {
       controller.signal.throwIfAborted()
       if (restoring && fs.existsSync(output(name))) {
-        if (fs.readFileSync(output(name), 'utf8') !== body) throw recovery.mismatch('Artifact changed: ' + name)
-        return
+        if (fs.readFileSync(output(name), 'utf8') === body) return
+        if (recording?.replaying) throw recovery.mismatch('Artifact changed: ' + name)
+        // Written by a later step that the restored journal no longer contains. Keep it under
+        // another name, so the continued session can save its own file.
+        renameLocal(output(name), output(name) + '.' + crypto.randomUUID() + '.superseded')
       }
       if (recording?.replaying) throw recovery.mismatch('Missing artifact: ' + name)
       fs.mkdirSync(pathLib.dirname(output(name)), { recursive: true })
@@ -1506,7 +1545,14 @@ function createHub({ host, instance, pages }) {
         }
       if (action === 'pause' && !liveRuns.has(p.id)) return p.name + ' is interrupted. Use /resume to continue it.'
       if (action === 'resume' && !liveRuns.has(p.id)) {
-        projectRuntime({ op: 'recover', registry: true, project: p.id, session })
+        // Recovery finishes later. Without a handler a failed replay would end the whole service.
+        Promise.resolve(projectRuntime({ op: 'recover', registry: true, project: p.id, session })).catch(error => {
+          try {
+            channelsService.notify(id, p.name + ' · Could not resume. ' + String(error?.message || error).slice(0, 300))
+          } catch {
+            console.error('Could not resume project %d. %s', p.id, error?.message)
+          }
+        })
         return p.name + ' · Continuing the interrupted session'
       }
       projectRuntime({ op: action, project: p.id, session })

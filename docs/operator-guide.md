@@ -61,7 +61,7 @@ Append `--json` to `teams`, `agents`, `models`, `projects`, `status`, `watch` or
 |---|---|
 | serve | Starts the hub, API, workspace and task service in the foreground. Ctrl+C stops this instance. |
 | add NAME URL | Registers a named endpoint. This does not download weights, launch inference or confirm connectivity. |
-| models | Checks each registered provider and prints the IDs it advertises. With no registrations, probes the conventional 11434 and 1234 ports without saving them. |
+| models | Checks each registered provider and prints the IDs it advertises. With no registrations, it explains how to start a built-in model or register a server. |
 | bind NAME MODEL | Sets the global default for future sessions. |
 | bind NAME MODEL TEAM | Overrides the default for one numeric team ID. |
 | bind NAME MODEL TEAM ROLE | Overrides that team default for the exact role name. Quote names containing spaces. |

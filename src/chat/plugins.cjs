@@ -656,7 +656,10 @@ function create({
     const command = /^(approve|reject)(?:\s+([a-f0-9]{12}))?$/i.exec(text)
     const button = /^pick ([a-f0-9]{8}) (other|[1-9]\d*)$/.exec(text)
     const question = button ? resolveQuestion(team, s, button[1]) : openQuestion(team, s, time)
-    if (command && (saved || command[2] || !question)) {
+    // A team question sent after the proposal is what a typed approve or reject now answers.
+    // The earlier proposal stays open for its button or its code.
+    const later = question && saved && !command?.[2] && (prompts.get(s)?.get(question)?.time ?? 0) > saved.time
+    if (command && !later && (saved || command[2] || !question)) {
       if (!s.control || !saved || (command[2] && saved.code !== command[2].toLowerCase()))
         return '⚠️ No matching preview. Ask for the current proposal.'
       previews.delete(s)
@@ -676,7 +679,14 @@ function create({
     } else if (question) return record(s, question, text)
     if (!chatting.has(s) && !target) return '⚠️ Message not sent. Use /chat to talk to the Orchestrator first.'
     if (target) followups.delete(s)
-    const result = await reply(team, text, !!s.control, target)
+    let result
+    try {
+      result = await reply(team, text, !!s.control, target)
+    } catch (error) {
+      // The orchestrator's question is still open when its answer could not be delivered.
+      if (target && !followups.has(s)) followups.set(s, target)
+      throw error
+    }
     if (typeof result === 'string') return result
     if (result.clarification) {
       followups.set(s, result)
@@ -690,7 +700,7 @@ function create({
     const code = require('node:crypto').randomBytes(6).toString('hex')
     const preview = result.text + '\n\nReply approve or reject.'
     if (preview.length > 3300) return '⚠️ Proposal too long to preview safely. Review it in Thingmote.'
-    previews.set(s, { code, decide: result.decide, text: result.text, preview })
+    previews.set(s, { code, decide: result.decide, text: result.text, preview, time: Date.now() })
     return preview
   }
   // A reply carries the label of the state it leaves the conversation in.
@@ -733,29 +743,39 @@ function create({
       if (!buttons) closeSocket(s)
       if (buttons && id === 'slack' && !(sockets.get(s)?.readyState <= 1)) {
         const current = () => db[team]?.[id] === s && active(team)
-        const ws = await slackSocket(
-          token,
-          c,
-          async value => {
-            if (!current()) return
-            let result
-            try {
-              result = await converse(team, s, value, current)
-            } catch {
-              result = '⚠️ Ask for a new preview.'
-            }
-            if (current() && result !== null) {
-              queueReply(team, s, result)
-              save()
-            }
-          },
-          signal
-        )
-        if (!alive()) {
-          ws.close()
-          return
+        // Buttons need the socket. Typed answers do not, so a socket that cannot open
+        // must not hold back the messages or the inbox.
+        let ws = null
+        try {
+          ws = await slackSocket(
+            token,
+            c,
+            async value => {
+              if (!current()) return
+              let result
+              try {
+                result = await converse(team, s, value, current)
+              } catch {
+                result = '⚠️ Ask for a new preview.'
+              }
+              if (current() && result !== null) {
+                queueReply(team, s, result)
+                save()
+              }
+            },
+            signal
+          )
+        } catch {
+          if (!alive()) return
+          s.status = 'Delivery or inbox error'
         }
-        sockets.set(s, ws)
+        if (ws) {
+          if (!alive()) {
+            ws.close()
+            return
+          }
+          sockets.set(s, ws)
+        }
       }
       let undelivered = false
       if (s.outbox.length) {

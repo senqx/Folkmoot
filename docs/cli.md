@@ -44,7 +44,7 @@ node thingmote.cjs help run --json
 | `teams [--json]` | List teams, states and voting seats. |
 | `agents TEAM [--json]` | Show agent roles and assigned models. |
 | `team-new FILE.json [--draft]` | Create a team from roles and agent instructions. Use --draft to review it or run a smoke test before launch. |
-| `smoke TEAM [ACTION [ARG [OPTION]]]` | Inspect team readiness. Use suggest, stop, assign PROVIDER MODEL or run CASES.json [--distributed|--individual]. Distributed mode shares evidence. Individual mode evaluates each agent separately. |
+| `smoke TEAM [ACTION [ARG [OPTION]]]` | Inspect team readiness. Use suggest, stop, assign PROVIDER MODEL or run CASES.json [--distributed\|--individual]. Distributed mode shares evidence. Individual mode evaluates each agent separately. |
 | `launch TEAM [--reviewed]` | Launch a configured team. Use --reviewed only to acknowledge a smoke result you have examined. |
 | `projects [--json]` | List projects, states and team IDs. |
 | `project-new TEAM NAME BRIEF CRITERIA` | Create a project. Quote arguments containing spaces. |

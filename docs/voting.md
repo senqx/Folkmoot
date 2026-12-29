@@ -26,7 +26,7 @@ A NO is **proven** when it cites an executed test that failed. A release vote on
 
 A decision passes when at least 80% of all voters say YES and no voter has a proven NO. Abstentions count in the denominator.
 
-1. **First ballot.** With no verified blocker, at least 80% YES approves and at least 80% NO returns the proposal for revision. A lone unproven NO does not open discussion. A proven NO always does.
+1. **First ballot.** With no verified blocker, at least 80% YES approves and at least 80% NO returns the proposal for revision. With five or more voters, a lone unproven NO does not open discussion. With fewer, one NO is more than 20% of the ballots and counts as a split. A proven NO always opens discussion.
 2. **Discussion.** A split, or a proven NO, opens one anonymous exchange. Thingmote removes duplicate arguments and hides names, votes and totals. Each voter checks the arguments and gives a final private ballot with a reason in one model call. A proof that still stands on the final ballot returns the proposal for revision.
 3. **Orchestrator.** If neither side reaches 80% on the final ballot, an independent reviewer investigates. The orchestrator proposes a resolution and the team votes on it once.
 4. **User.** If the team rejects the proposal, or the vote is incomplete, the orchestrator asks you. Your answer is binding.

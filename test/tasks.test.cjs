@@ -489,7 +489,8 @@ test(
     const report = 'Merging two tiles must add their sum to the score.'
     command('repair', { session: 3, feedback: report })
     const update = await wait(hub, r => r.questions?.some(q => q.stage === 'Acceptance tests'))
-    command('input', { request: update.questions[0].id, text: 'Approve these acceptance tests.' })
+    // A bare yes approves, as the choice itself does.
+    command('input', { request: update.questions[0].id, text: 'Yes.' })
     const repaired = await wait(hub, r => !r.running && r.sessions.length === 3)
     const third = repaired.events.filter(e => e.session === 3)
     assert.equal(repaired.status, 'Ready for inspection', JSON.stringify(third.at(-1)))
@@ -639,7 +640,7 @@ test(
     const command = (op, extra = {}) => hub.projectRuntime({ op, registry: true, project: 1, session: 1, ...extra })
     command('start')
     const asked = await wait(hub, r => r.questions?.some(q => q.stage === 'Acceptance tests'))
-    command('input', { request: asked.questions[0].id, text: 'Approve these acceptance tests.' })
+    command('input', { request: asked.questions[0].id, text: 'ok' })
     const conflict = await wait(hub, r => r.questions?.some(q => q.stage === 'Test conflict'))
     const question = conflict.questions.find(q => q.stage === 'Test conflict')
     assert.match(question.text, /The reviewers rejected v1/)
@@ -706,4 +707,84 @@ test('An investigator must supply an exact source excerpt or state uncertainty',
   assert.throws(() => validateDiagnosis(fields, 'return a - b'), /absent/)
   assert.throws(() => validateDiagnosis({ ...fields, probe: ' ' }, 'a + b'), /probe/)
   assert.throws(() => validateDiagnosis({ ...fields, cause: 'x'.repeat(241) }, 'a + b'), /cause/)
+})
+
+test('Acceptance tests are refused when the browser runner could not run them', () => {
+  const contract = {
+    load: { type: 'object', properties: {} },
+    state: { type: 'object', properties: { score: { type: 'integer' } } },
+    controls: { '#name': 'name field' },
+    display: { '#out': 'result' }
+  }
+  const scenario = then => ({ id: 'A1', title: 'Limit', when: [{ input: ['#name', 'x'] }], then: [then] })
+  const spec = rows => scenarios.validateSpec({ contract, scenarios: rows })
+  assert.equal(spec([scenario({ text: '#out', equals: 'x'.repeat(180) })]).scenarios.length, 1)
+  assert.throws(() => spec([scenario({ text: '#out', equals: 'x'.repeat(181) })]), /at most 180 characters/)
+  const long = { ...scenario({ text: '#out', equals: 'x' }), when: [{ input: ['#name', 'x'.repeat(181)] }] }
+  assert.throws(() => spec([long]), /at most 180 characters/)
+  const wide = { ...contract, state: { type: 'object', description: 'x'.repeat(8000) } }
+  assert.throws(
+    () => scenarios.validateSpec({ contract: wide, scenarios: [scenario({ text: '#out', equals: 'x' })] }),
+    /state schema is too large/
+  )
+  // Every accepted scenario compiles to a suite the runner accepts.
+  const rows = spec([scenario({ text: '#out', equals: 'x'.repeat(180) })]).scenarios
+  assert.equal(checks.parse(JSON.stringify(rows.map(s => scenarios.compile(s)))).length, 1)
+})
+
+test('An activity file carries the files a task session is recovered with', () => {
+  const { safeArtifact } = require('../src/storage/handoff.cjs')
+  for (const name of ['tests.json', 'regression.json', 'acceptance.json', 'v3.html', 'README.md'])
+    assert.equal(safeArtifact.test(name), true, name)
+  for (const name of ['journal.json', '../tests.json', 'tests.json.bak', 'v0.html'])
+    assert.equal(safeArtifact.test(name), false, name)
+})
+
+test('Browser checks click SVG controls and keep expected values from page code', async t => {
+  if (!checks.browser()) return t.skip('Install a supported browser')
+  const html = `<!doctype html><meta charset="utf-8"><title>Cells</title>
+<svg width="40" height="40"><rect id="cell" width="40" height="40"></rect></svg><p id="out">0</p>
+<script>
+  let count = 0
+  document.getElementById('cell').addEventListener('click', () => {
+    document.getElementById('out').textContent = String(++count)
+  })
+  // Page code that tries to read an expected value while a failure is described.
+  Array.prototype.toJSON = function () {
+    if (this[0] === 'secret') throw new Error('The page saw the expected value')
+    return this
+  }
+  window.thingmote = { load() {}, state: () => ({ board: [1, 2] }) }
+</script>`
+  const suite = [
+    {
+      name: 'Click',
+      steps: [
+        ['click', '#cell'],
+        ['text', '#out', '1']
+      ]
+    },
+    { name: 'Private', steps: [['state', 'board', ['secret', 9]]] },
+    { name: 'Long', steps: [['state', 'board', Array(120).fill(7)]] }
+  ]
+  const [click, hidden, long] = await checks.run(JSON.stringify(suite), html)
+  assert.deepEqual([click.passed, click.error], [true, undefined])
+  assert.equal(hidden.error, 'Step 1 · board expected ["secret",9] got [1,2]')
+  // A long expected value is shortened, so the observed value is still reported.
+  assert.deepEqual(scenarios.observed(long.error), [1, 2])
+})
+
+test('A page that never finishes fails its tests instead of stopping the session', async t => {
+  if (!checks.browser()) return t.skip('Install a supported browser')
+  const html = `<!doctype html><meta charset="utf-8"><title>Loop</title><p id="out">0</p>
+<script>
+  window.thingmote = { load() {}, state: () => ({}) }
+  addEventListener('load', () => {
+    for (;;) {}
+  })
+</script>`
+  const suite = [{ name: 'Never reports', steps: [['text', '#out', '0']] }]
+  const [row] = await checks.run(JSON.stringify(suite), html)
+  assert.equal(row.passed, false)
+  assert.match(row.error, /did not finish loading or stopped responding/)
 })

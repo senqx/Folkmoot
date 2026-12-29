@@ -139,7 +139,7 @@ For comparisons, record the commit, policy, model assignments, concurrency limit
 - [Contributing and running tests](.github/CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a bug or request a feature](https://github.com/senqx/Thingmote/issues/new/choose)
 - [Security and private reports](.github/SECURITY.md) · [Code of conduct](.github/CODE_OF_CONDUCT.md)
 
-Keep the service on loopback. Workspace data lives in `data/`. Back it up before upgrading. The first command after an upgrade from 0.1 moves older data into it. Check what your providers and plugins can see before sharing code. A fresh clone contains no private workspace history or credentials.
+Keep the service on loopback. Workspace data lives in `data/`. Back it up before upgrading. Workspaces from before the rename to Thingmote are not read. Check what your providers and plugins can see before sharing code. A fresh clone contains no private workspace history or credentials.
 
 ## License and authorship
 

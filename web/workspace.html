@@ -7885,7 +7885,11 @@
       return (
         a +
         (e.model ? e.model + ' · ' : '') +
-        (e.question && typeof e.yes === 'boolean' ? (e.yes ? 'Yes' : 'No') + ' · ' : '') +
+        (e.question && typeof e.yes === 'boolean'
+          ? (e.type === 'Decision' ? e.yes : ballotValue(e)) === null
+            ? 'Abstained · '
+            : ((e.type === 'Decision' ? e.yes : ballotValue(e)) ? 'Yes' : 'No') + ' · '
+          : '') +
         (e.reason || e.text || '')
       )
     }
@@ -8119,6 +8123,9 @@
             '</button>' +
             (journalData.paused
               ? '<button title="Save the checkpoint and release this team" onclick="runLocal(\'suspend\')">Suspend</button>'
+              : '') +
+            (journalData.workflow?.actions.includes('stop')
+              ? '<button title="End this session. Its versions and history stay." onclick="stopSession()">Stop</button>'
               : '')
           : journalData?.workflow?.actions.includes('recover')
             ? '<button onclick="runLocal(\'recover\')">Resume activity</button>' +
@@ -8268,7 +8275,7 @@
     function requestRevision() {
       modal(
         'Request correction',
-        '<p>Send a bug report on the latest submitted version. The team will vote on a repair ticket. The previous file is preserved.</p><label>Steps, expected result and actual behavior<textarea id=bugText maxlength=1800 rows=5></textarea></label><button onclick="runLocal(false,true)">Submit for vote</button>'
+        '<p>Send a bug report on the latest approved version. A new session updates the acceptance tests for your approval and then repairs that version. The previous file is preserved.</p><label>Steps, expected result and actual behavior<textarea id=bugText maxlength=1800 rows=5></textarea></label><button onclick="runLocal(false,true)">Start repair</button>'
       )
     }
     function runControl(paused) {
@@ -8304,6 +8311,10 @@
         else mapNotice(e.message)
       }
     }
+    function stopSession() {
+      if (confirm('Stop this session? It ends now and cannot be resumed. Its versions and history stay.'))
+        runLocal('stop')
+    }
     function discardSaved() {
       if (confirm('Discard this interrupted session? It cannot be resumed afterwards. Saved steps stay available.'))
         runLocal('stop')
@@ -8320,7 +8331,7 @@
         (!historical() &&
         !r?.running &&
         !r?.workflow?.actions.includes('recover') &&
-        r?.events?.some(x => x.type === 'Submitted')
+        r?.events?.some(x => x.type === 'Approved')
           ? '<button onclick="requestRevision()">Request correction</button>'
           : '')
       const recover = !historical() && r?.workflow?.actions.includes('recover')

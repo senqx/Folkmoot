@@ -12,9 +12,10 @@ const { requireThat: check } = require('../server/web.cjs')
 const sha = text => crypto.createHash('sha256').update(text).digest('hex')
 const format = 'thingmote-activity-1'
 // A promoted challenge is stored as regression-N.json. Its approval event names the
-// file, so an activity file without it cannot be restored.
+// file, so an activity file without it cannot be restored. The task workflow writes
+// tests.json and regression.json, and recovery compares both with the replayed session.
 const safeArtifact =
-  /^(?:v[1-9]\d*\.(?:html|checks\.json)|(?:stage-|regression-|repair-v)[1-9]\d*\.json|acceptance\.json|README\.md)$/
+  /^(?:v[1-9]\d*\.(?:html|checks\.json)|(?:stage-|regression-|repair-v)[1-9]\d*\.json|(?:acceptance|tests|regression)\.json|README\.md)$/
 function bundle(p, r) {
   check(r?.recovery, 'Only current or interrupted sessions have a recovery checkpoint.')
   // Work with a copy from disk. A live team keeps its lock and its pending questions.
@@ -180,6 +181,9 @@ function restoreProject(data, p) {
       mode: 0o600
     })
   }
+  // The approved acceptance tests of the project, so its next session does not draft them again.
+  const tests = r.recovery?.context?.tests
+  if (tests) storage.atomic(storage.safe('projects', String(p.id), 'tests.json'), tests)
   const store = require('../workflow/workspace.cjs').open(p.id)
   for (const event of r.events)
     store.publish({ ...event, fileTitle: event.fileTitle || r.tickets.find(t => t.id === event.ticket)?.title })
@@ -249,4 +253,4 @@ function lastStep(p) {
   }
   throw Error('No verified activity checkpoint is available.')
 }
-module.exports = { bundle, inspect, restoreProject, savedSteps, saveStep, loadStep, lastStep }
+module.exports = { bundle, inspect, restoreProject, savedSteps, saveStep, loadStep, lastStep, safeArtifact }
