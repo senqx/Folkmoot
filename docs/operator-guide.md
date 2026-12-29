@@ -61,7 +61,7 @@ Append `--json` to `teams`, `agents`, `models`, `projects`, `status`, `watch` or
 |---|---|
 | serve | Starts the hub, API, workspace and task service in the foreground. Ctrl+C stops this instance. |
 | add NAME URL | Registers a named endpoint. This does not download weights, launch inference or confirm connectivity. |
-| models | Checks each registered provider and prints the IDs it advertises. With no registrations, probes the conventional 11434 and 1234 ports without saving them. |
+| models | Checks each registered provider and prints the IDs it advertises. With no registrations, it explains how to start a built-in model or register a server. |
 | bind NAME MODEL | Sets the global default for future sessions. |
 | bind NAME MODEL TEAM | Overrides the default for one numeric team ID. |
 | bind NAME MODEL TEAM ROLE | Overrides that team default for the exact role name. Quote names containing spaces. |
@@ -143,12 +143,13 @@ Every session runs the [task workflow](workflow.md#task-workflow).
 | Browser checks | Service | Three runs of every binding scenario and the state-shape checks. A new team-written scenario must also fail its negative control. |
 | Triage | Third agent, A00, you | A blind prediction decides a disputed hidden scenario. A00 settles a split. You decide only what the brief leaves open. |
 | Exploration | Reviewer | One more scenario through the same checks. |
+| Review panel | Four agents from different model families and roles, when more than four can vote | Two or more NO votes return the version. A lone NO can be proven with a scenario. See [review panel](voting.md#review-panel). |
 | Release vote | Every agent except the author | The [voting rule](voting.md) decides. Objections become the next repair task. |
 | Release | Service | Save the regression suite and README, then report Ready for inspection. |
 
 ### Private voting and model slots
 
-The [consensus policy](voting.md) collects one private ballot from every agent except the author. At least 80% YES approves and at least 80% NO returns the version for revision. Only a split triggers one anonymous exchange and a final private ballot. Decisions the team cannot settle go to the orchestrator and then to you.
+Once the [review panel](voting.md#review-panel) sends a version on, the [consensus policy](voting.md) collects one private ballot from every agent except the author. At least 80% YES approves and at least 80% NO returns the version for revision. A split, or a NO that cites a failed test, triggers one anonymous exchange and a final private ballot. Decisions the team cannot settle go to the orchestrator and then to you.
 
 The journal and the compressed step copies under `data/projects/PROJECT/checkpoints/` contain raw individual responses, reasons and tallies. Keep them private. Voters share anonymous arguments and evidence. The proposer receives consolidated feedback. Shared model families, prompts and evidence still allow correlated mistakes. Confidentiality depends on the operator and the model provider.
 

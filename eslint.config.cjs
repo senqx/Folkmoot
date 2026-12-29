@@ -19,7 +19,7 @@ module.exports = [
       'data/',
       'runs/',
       'thingmote-test-*/',
-      // Data left by version 0.1 until the first command moves it.
+      // Workspace files, in case a copy of data/ is ever unpacked into the installation root.
       'projects/',
       'library/',
       '.thingmote-models/',

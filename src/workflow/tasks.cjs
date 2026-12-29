@@ -105,6 +105,39 @@ function documentProblem(html) {
   if (/<script[^>]+src\s*=|<iframe\b|<object\b/i.test(html)) return 'External script or embedded document.'
   return ''
 }
+// A released page works offline and sends nothing. The policy in the page blocks the network
+// in every browser. This check names the cause, so the developer can repair it.
+function networkProblem(html) {
+  const resource = html.match(
+    /<(?:link|img|audio|video|source|track|embed|input)\b[^>]*?\b(?:src|href|srcset|poster)\s*=\s*["']?\s*((?:https?:|wss?:|ftp:)?\/\/[^\s"'>]+)/i
+  )
+  const css = html.match(/(?:url\(\s*["']?|@import\s+["']?)\s*((?:https?:)?\/\/[^\s"')]+)/i)
+  if (resource || css)
+    return (
+      'The page loads ' +
+      (resource || css)[1].slice(0, 80) +
+      ' from the network. Put every style, script, image and font in the document itself.'
+    )
+  const call = html.match(
+    /(?<![\w$.])fetch\s*\(|\b(?:window|self|globalThis)\.fetch\b|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b|\bimportScripts\b|(?<![\w$.])import\s*\(/
+  )
+  if (call)
+    return (
+      'The page uses ' +
+      call[0].replace(/\s*\($/, '') +
+      ', which needs the network. It must work offline and send nothing.'
+    )
+  return ''
+}
+// The same policy the test browser applies, written into the page so that it also holds
+// when the user opens the released file.
+const policyTag = '<meta http-equiv="Content-Security-Policy" content="' + checks.pagePolicy + '">'
+function offline(html) {
+  const page = html.replaceAll(policyTag, '')
+  const head = page.match(/<head\b[^>]*>/i) || page.match(/<html\b[^>]*>/i)
+  const at = head.index + head[0].length
+  return page.slice(0, at) + policyTag + page.slice(at)
+}
 // gpt-6.3-astra and gpt-6.2-sol share the family gpt. claude-sonnet-5 belongs to claude.
 const family = model => (model.toLowerCase().match(/[a-z]+/) || [''])[0]
 const label = agent => (agent.id ? 'A' + agent.id : 'Orchestrator')
@@ -150,6 +183,29 @@ async function tasks({
 
   // Older checkpoints must replay the same requests and events as their original session.
   const guardedRepairs = session.repairPolicy === 'investigate-v1'
+  // From plain-words-v1 a bare yes or no answers a question that offers that choice, and a
+  // disputed value that was too long to read back is no longer shown as null.
+  const plainWords = session.directionPolicy === 'plain-words-v1'
+  // From offline-v1 a page that reaches for the network is returned to its developer, and
+  // every accepted page carries a policy that blocks the network.
+  const offlinePages = session.networkPolicy === 'offline-v1'
+  const said = (words, text) => plainWords && RegExp('^(?:' + words + ')[\\s.!,]*$', 'i').test(text)
+  const agreed = text => said('yes|yep|yeah|ok|okay|sure|approved?|lgtm|looks good', text)
+  const onward = text => said('go ahead|proceed|continue|keep going|go on', text)
+  const denied = text => said('no|nope|no more|no thanks', text)
+  const halted = text => said('stop|stop it|cancel|abort|quit|end|halt', text)
+  const gives = (observed, row) =>
+    observed === undefined && plainWords
+      ? 'a different value. Browser result: ' +
+        String(row?.failures?.[0] || 'No diagnostic')
+          .split(' | ')[0]
+          .slice(0, 240)
+      : JSON.stringify(observed ?? null) + '.'
+  // Open voting rules hide only who cast a ballot. See open in src/voting/voting.cjs.
+  const openResults = !!voting.policyOf(session.disputePolicy).open
+  const unnamed = text => voting.anonymous(text, session.disputePolicy)
+  // From panel-v1 a small panel screens each version, and a reviewer can prove an objection with a test.
+  const panelReview = session.reviewPolicy === 'panel-v1'
   const orchestrator = { id: 0, role: 'Orchestrator' }
   const seat = id => session.assignments.find(s => s.actor === id)
   const familyOf = agent => family(seat(agent.id).model)
@@ -319,7 +375,8 @@ async function tasks({
         ticket,
         [retryTests]
       )
-      if (answer !== retryTests) request += '\n\nThe user asked for a smaller first version: ' + answer
+      if (answer !== retryTests && !agreed(answer) && !onward(answer) && !said('retry|again|once more', answer))
+        request += '\n\nThe user asked for a smaller first version: ' + answer
       activity = 'Drafting acceptance tests again'
     }
   }
@@ -442,7 +499,7 @@ async function tasks({
         t,
         [approve]
       )
-      if (answer === approve) {
+      if (answer === approve || agreed(answer) || onward(answer)) {
         write('tests.json', JSON.stringify(spec, null, 2) + '\n')
         keepTests?.(spec)
         event('Criteria approved', 'Acceptance tests approved · ' + rows.length + ' scenarios', { actor: 0 })
@@ -469,10 +526,14 @@ async function tasks({
   if (earlier) {
     const file = storage.safe('projects', String(p.id), 'artifacts', String(earlier.id), 'regression.json')
     const known = accepted.map(s => scenarios.compile(s))
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    // A missing or damaged suite carries nothing. It must not stop every later session of the project.
+    let saved = null
+    try {
+      saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch {}
     // Suites saved without added have no team-written scenarios to carry.
-    const added = new Set(saved.added ?? [])
-    for (const s of saved.scenarios) {
+    const added = new Set(Array.isArray(saved?.added) ? saved.added : [])
+    for (const s of Array.isArray(saved?.scenarios) ? saved.scenarios : []) {
       if (!added.has(s.id) || accepted.some(a => a.id === s.id)) continue
       try {
         const [row] = scenarios.validateScenarios([s], spec.contract)
@@ -483,6 +544,14 @@ async function tasks({
       }
     }
   }
+  // A browser suite holds at most 64 cases. Carried scenarios grow with every session, so keep
+  // room for the hidden and exploratory scenarios of this one.
+  const room = 54
+  while (
+    carried.length &&
+    scenarios.conformance(spec.contract, [...accepted, ...carried]).length + accepted.length + carried.length > room
+  )
+    carried.pop()
   // Binding scenarios must pass on every build. Pending ones are hidden or exploratory scenarios not yet verified.
   const binding = [
     ...scenarios.conformance(spec.contract, [...accepted, ...carried]).map(c => ({ case: c })),
@@ -496,14 +565,14 @@ async function tasks({
       .filter(b => b.scenario)
       .map(b => b.scenario.id + ' · ' + b.scenario.title)
       .join('\n')
-  // New scenarios from a tester, without repeats of binding ones. Ids are assigned here so
-  // they stay unique across sessions.
-  function newScenarios(value, max, prefix) {
+  // New scenarios from a tester, without repeats of binding ones. Ids are assigned here from base
+  // so they stay unique across sessions.
+  function newScenarios(value, max, base) {
     const known = new Set(binding.map(b => JSON.stringify(b.case.steps)))
     const rows = scenarios
       .validateScenarios(value?.scenarios, spec.contract)
       .filter(s => !known.has(JSON.stringify(scenarios.compile(s).steps)))
-      .map((s, i) => ({ ...s, id: prefix + session.id + '.' + (i + 1) }))
+      .map((s, i) => ({ ...s, id: base + '.' + (i + 1) }))
     if (!rows.length || rows.length > max) throw Error('Write 1 to ' + max + ' scenarios that the list does not cover.')
     if (rows.some(s => s.then.length !== 1)) throw Error('Give each scenario exactly one expectation in then.')
     checks.consistent([...binding.map(b => b.case), ...rows.map(s => scenarios.compile(s))])
@@ -533,7 +602,7 @@ async function tasks({
         '\n\nWrite 2 to 4 scenarios for required behavior that the list does not cover, such as edge cases. Give each exactly one expectation in then. Return {"scenarios":[...]}.' +
         guidanceFor(tester),
       2500,
-      value => newScenarios(value, 4, 'H')
+      value => newScenarios(value, 4, 'H' + session.id)
     )
     close(t, rows ? 'Done' : 'Returned')
     if (!rows) {
@@ -563,7 +632,7 @@ async function tasks({
         '\n\nWrite 1 scenario for important required behavior that the list does not cover. Give it exactly one expectation in then. Return {"scenarios":[...]}.' +
         guidanceFor(explorer),
       1200,
-      value => newScenarios(value, 1, 'X')
+      value => newScenarios(value, 1, 'X' + session.id)
     )
     if (!rows) {
       event('Invalid tests', 'A' + explorer.id + ' wrote no valid exploratory test. Review continues without it.', {
@@ -645,8 +714,10 @@ async function tasks({
         mode: 'implementation'
       })
       const html = submittedDocument(raw)
-      const problem = truncated ? 'The document was cut off.' : documentProblem(html)
-      if (!problem) return html
+      const problem = truncated
+        ? 'The document was cut off.'
+        : documentProblem(html) || (offlinePages ? networkProblem(html) : '')
+      if (!problem) return offlinePages ? offline(html) : html
       note = '\n\nYour previous reply was not usable: ' + problem + ' Return one complete HTML document only.'
       event('Draft retry', 'A' + developer.id + ' · ' + problem, { actor: developer.id, workType: 'Implementation' })
     }
@@ -659,9 +730,10 @@ async function tasks({
     '\n  Observed: ' +
     (row.passes ? 'passed ' + row.passes + ' of ' + runs + ' runs. ' : '') +
     (row.failures[0] || 'No diagnostic')
-  async function verify(html, version) {
-    const cases = [...binding, ...pending].map(item => item.case)
-    event('Testing', 'Running ' + cases.length + ' scenarios three times on v' + version, { actor: 0, version })
+  async function verify(html, version, items = [...binding, ...pending]) {
+    const cases = items.map(item => item.case)
+    const count = cases.length === 1 ? '1 scenario' : cases.length + ' scenarios'
+    event('Testing', 'Running ' + count + ' three times on v' + version, { actor: 0, version })
     try {
       return await checks.verifyTests({
         suite: JSON.stringify(cases),
@@ -799,7 +871,7 @@ async function tasks({
     let verdict = ''
     if (prediction && scenarios.matches(s, prediction.value, scenarios.expectedValue(s))) verdict = 'keep'
     else if (prediction && observed !== undefined && scenarios.matches(s, prediction.value, observed)) verdict = 'drop'
-    else verdict = await settle(s, observed, prediction, developer)
+    else verdict = await settle(s, observed, prediction, developer, row)
     event(
       'Triage',
       s.id +
@@ -809,7 +881,7 @@ async function tasks({
     return verdict === 'keep'
   }
   // The orchestrator decides a split. The user decides only when the brief does not.
-  async function settle(s, observed, prediction, developer) {
+  async function settle(s, observed, prediction, developer, row) {
     const facts =
       goal +
       '\n\nContract: ' +
@@ -817,8 +889,8 @@ async function tasks({
       '\n\nScenario:\n' +
       scenarios.render(s) +
       '\nThe build gives ' +
-      JSON.stringify(observed ?? null) +
-      '. An independent prediction was ' +
+      gives(observed, row) +
+      ' An independent prediction was ' +
       JSON.stringify(prediction?.value ?? null) +
       '.'
     const decide = async (extra, choices) =>
@@ -848,23 +920,24 @@ async function tasks({
       'A hidden test and the build disagree, and the brief does not settle it.\n' +
         scenarios.render(s) +
         '\nThe build gives ' +
-        JSON.stringify(observed ?? null) +
-        '.\nShould the build change to pass this test?',
+        gives(observed, row) +
+        '\nShould the build change to pass this test?',
       developer,
       ticket,
       [keepTest, dropTest]
     )
-    if (answer === keepTest) return 'keep'
-    if (answer === dropTest) return 'drop'
+    if (answer === keepTest || agreed(answer)) return 'keep'
+    if (answer === dropTest || denied(answer)) return 'drop'
     return (await decide('\nThe user answered: ' + answer, ['keep', 'drop'])) || 'drop'
   }
 
-  async function review(html, version, developer) {
-    ticket.status = 'Review'
+  // One vote on a version. A panel vote only screens the version for the full team.
+  async function vote(html, version, developer, voters, screen = false) {
     const blind = binding.filter(b => b.author).length
     const proposal = { summary: 'Version ' + version, context: goal, files: [], fullSource: true }
     const decision = await voting.deliberate({
-      actors,
+      actors: voters,
+      screen,
       policy: session.votingPolicy,
       version: session.votingProtocol,
       disputePolicy: session.disputePolicy,
@@ -903,12 +976,100 @@ async function tasks({
         )
     })
     if (decision.comments.length)
-      event('Feedback delivered', decision.comments.map(c => voting.anonymous(c.text)).join('\n'), {
+      event('Feedback delivered', decision.comments.map(c => unnamed(c.text)).join('\n'), {
         actor: 0,
         to: developer.id,
         sourceDecision: decision.id
       })
     return decision
+  }
+  // Four agents from different model families and roles screen each version. The panel
+  // rotates with the version, so every agent reviews during a session.
+  const panelSize = 4
+  function panelFor(version, developer) {
+    const eligible = actors.filter(a => a !== developer)
+    const shift = (version * panelSize) % eligible.length
+    const queue = [...eligible.slice(shift), ...eligible.slice(0, shift)]
+    const panel = []
+    const fresh = (a, key) => !panel.some(p => key(p) === key(a))
+    const role = a => a.role
+    for (const fits of [
+      a => fresh(a, familyOf) && fresh(a, role),
+      a => fresh(a, role),
+      a => fresh(a, familyOf),
+      () => true
+    ])
+      for (const a of queue) if (panel.length < panelSize && !panel.includes(a) && fits(a)) panel.push(a)
+    return panel
+  }
+  // A reviewer can prove an objection with one scenario that Thingmote runs on the version. A failing
+  // scenario that triage keeps blocks the version and becomes a binding test.
+  let proofs = 0
+  async function prove(html, version, developer, comments) {
+    const problems = []
+    for (const c of comments) {
+      const reviewer = actors.find(a => a.id === c.from)
+      event('Preparing', 'Writing a test for an objection to v' + version, { actor: reviewer.id, stage: 'Proof' })
+      const rows = await askJson(
+        reviewer,
+        'Proof',
+        system(reviewer, 'Turn your objection into one executable scenario. Return only JSON.'),
+        goal +
+          '\n\n' +
+          scenarios.guide +
+          '\n\nContract: ' +
+          JSON.stringify(spec.contract) +
+          '\n\nAlready covered:\n' +
+          covered() +
+          '\n\nYour objection to v' +
+          version +
+          ': ' +
+          voting.anonymous(c.text) +
+          '\n\nWrite 1 scenario that fails on v' +
+          version +
+          ' if the objection is right. Give it exactly one expectation in then. Return {"scenarios":[...]}.',
+        1200,
+        value => newScenarios(value, 1, 'R' + session.id + '.' + (proofs + 1))
+      )
+      if (!rows) continue
+      proofs++
+      const item = scenarioCase(rows[0], { author: reviewer })
+      const proof = await verify(html, version, [item])
+      const row = proof.cases[0]
+      const failed = row.passes === 0
+      const kept = failed && (await triage(item, row, developer))
+      const data = { actor: reviewer.id, scenario: item.scenario.id, version }
+      if (!kept) {
+        event(
+          'Objection not proven',
+          item.scenario.id +
+            (failed
+              ? ' was dropped in triage.'
+              : ' passed ' + row.passes + ' of ' + proof.repetitions + ' runs on v' + version + '.'),
+          data
+        )
+        continue
+      }
+      binding.push(item)
+      problems.push('Proven objection: ' + describe(item, row, proof.repetitions))
+      event('Objection proven', item.scenario.id + ' fails on v' + version + ' and becomes a binding test.', data)
+    }
+    return problems
+  }
+  // The panel returns a version with two or more objections. Otherwise the full team votes as
+  // before. An objection the vote did not uphold can still stop the version once it is proven.
+  async function review(html, version, developer) {
+    ticket.status = 'Review'
+    if (panelReview && actors.length - 1 > panelSize) {
+      const screen = await vote(html, version, developer, panelFor(version, developer), true)
+      if (!screen.accepted) return screen
+      const proven = await prove(html, version, developer, screen.comments)
+      if (proven.length) return { ...screen, accepted: false, proven }
+    }
+    const decision = await vote(html, version, developer, actors)
+    if (!panelReview || !decision.accepted) return decision
+    const proven = await prove(html, version, developer, decision.comments)
+    return proven.length ? { ...decision, accepted: false, proven } : decision
   }
   // Approval freezes every binding scenario as the regression suite of this project.
   function release(html, version, developer) {
@@ -939,8 +1100,9 @@ async function tasks({
       null,
       [keepGoing, stopSession]
     )
-    if (answer === stopSession) blocked('Stopped after ' + builds + ' builds at your request.')
-    if (answer !== keepGoing) directions.push(answer)
+    if (answer === stopSession || denied(answer) || halted(answer))
+      blocked('Stopped after ' + builds + ' builds at your request.')
+    if (answer !== keepGoing && !agreed(answer) && !onward(answer)) directions.push(answer)
   }
 
   // An approved test that two repairs of a rejected version both break contradicts the review. The
@@ -973,6 +1135,8 @@ async function tasks({
     }
     binding.splice(binding.indexOf(item), 1)
     previous.results.delete(item)
+    // Earlier versions were judged with this test. A version that repeats one of them needs new checks.
+    outcomes.clear()
     approvedTests = scenarios.remove(approvedTests, item.scenario.id)
     keepTests?.(approvedTests)
     event('Test dropped', item.scenario.id + ' dropped at your direction because the reviewers showed it was wrong.', {
@@ -1035,8 +1199,22 @@ async function tasks({
         if (decision.accepted) return release(html, version, developer)
         declined = true
         problems = [
-          ...decision.comments.map(c => 'Reviewer: ' + voting.anonymous(c.text)),
-          ...(decision.resolution?.action === 'revise' ? ['Resolution: ' + decision.resolution.reason] : [])
+          ...(decision.proven || []),
+          ...decision.comments.map(c => 'Reviewer: ' + unnamed(c.text)),
+          // Open rules pass on what abstaining reviewers asked and how the ballots fell, without names.
+          ...(openResults ? decision.notes.map(n => 'Reviewer (abstained): ' + n.text) : []),
+          ...(decision.resolution?.action === 'revise' ? ['Resolution: ' + decision.resolution.reason] : []),
+          ...(openResults && decision.count
+            ? [
+                'Review result: ' +
+                  decision.count.yes +
+                  ' yes · ' +
+                  decision.count.no +
+                  ' no · ' +
+                  decision.count.abstained +
+                  ' abstained'
+              ]
+            : [])
         ]
         if (!problems.length) problems = ['The team did not approve v' + version + '. Address the review.']
       } else if (attempt.rejected && previous?.declined) {

@@ -13,7 +13,7 @@
 /runs/
 /thingmote-test-*/
 
-# Version 0.1 kept workspace data in the installation root. `node thingmote.cjs` moves it into data/.
+# Workspace files, in case a copy of data/ is ever unpacked into the installation root
 /projects/
 /library/
 /Thingmote-artifacts/
@@ -25,6 +25,7 @@
 
 # Local development and temporary files
 /.codex/
+/.claude/
 /CLAUDE.local.md
 /REVIEW-HANDOFF.local.md
 /*.tmp

@@ -60,9 +60,12 @@ function validate(p, r) {
     throw mismatch('Invalid event order.')
   return c
 }
+// Journals written before identities existed addressed an agent by its seat.
+const roster = list => (list || []).map(a => ({ id: a.id, pet: a.pet ?? a.id, role: a.role, brief: a.brief }))
+const sameRoster = (a, b) => same(roster(a), roster(b))
 function verifyTeam(r, people, mesh, session) {
   const bindings = s => s.assignments.map(a => [a.actor, a.model])
-  if (!same(r.actors, people) || !same(r.mesh, mesh) || !same(bindings(r.recovery.seed), bindings(session)))
+  if (!sameRoster(r.actors, people) || !same(r.mesh, mesh) || !same(bindings(r.recovery.seed), bindings(session)))
     throw mismatch(
       'The roster, communication graph or model assignments changed. Restore the suggested team or its bindings.'
     )
@@ -300,6 +303,7 @@ module.exports = {
   seal,
   validate,
   verifyTeam,
+  sameRoster,
   recorder,
   hash,
   same,

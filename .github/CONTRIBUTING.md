@@ -6,14 +6,14 @@ A small reproducible example is especially useful here. If the team accepts a br
 
 ## Run a clean checkout
 
-Use Node.js 24 or newer. Install Git and Firefox, Chrome, Chromium or Edge for full test coverage. If browser detection fails, set `THINGMOTE_BROWSER` to the executable path. Use a separate checkout from your personal workspace.
+Use Node.js 24 or newer. Install Firefox, Chrome, Chromium or Edge for full test coverage. If browser detection fails, set `THINGMOTE_BROWSER` to the executable path. Use a separate checkout from your personal workspace.
 
 ```sh
 node thingmote.cjs doctor
 node --run test
 ```
 
-The suite uses temporary workspaces and fixture providers. It needs no model downloads or paid credentials. Check the skipped count, since missing Git or a browser can skip relevant tests. `npm test` runs the same suites. To run one file, use `node --test test/recovery.test.cjs`.
+The suite uses temporary workspaces and fixture providers. It needs no model downloads or paid credentials. Check the skipped count, since a missing browser skips the tests that need one. `npm test` runs the same suites. To run one file, use `node --test test/recovery.test.cjs`.
 
 To exercise the UI, follow the [model-free walkthrough](../README.md#explore-without-a-model). Stop the idle server with Ctrl+C when you finish.
 
@@ -45,7 +45,7 @@ Code in [src/browser/injected](../src/browser/injected) is sent to the page as t
 | [src/browser](../src/browser) | Browser checks, smoke test evidence and the code injected into test pages |
 | [src/models](../src/models) | Model registry, the request client, catalog models, the smoke test and token usage |
 | [src/chat](../src/chat) | Orchestrator chat and the Telegram, Slack and Teams plugins |
-| [src/storage](../src/storage) | Files, journals, checkpoints, activity, audit, portable activity files and the data folder migration |
+| [src/storage](../src/storage) | Files, journals, checkpoints, activity, audit, recovery and portable activity files |
 | [web](../web) | Team Hub, Workspace and two smaller pages. [web/fragments](../web/fragments) holds markup inserted into them. |
 | [benchmarks](../benchmarks) and [examples](../examples) | Reproducible experiments, sample teams and adapters |
 

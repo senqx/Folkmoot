@@ -190,7 +190,14 @@ function inputQueue(signal, emit, r) {
         signal.removeEventListener('abort', abort)
         pending.delete(question.id)
         r.questions = r.questions.filter(x => x.id !== question.id)
-        emit('Input received', answer, { actor, request: question.id, ...context })
+        // A failed journal write must end the session. Otherwise nothing could settle this
+        // question again and the project would stay locked until the service restarts.
+        try {
+          emit('Input received', answer, { actor, request: question.id, ...context })
+        } catch (error) {
+          reject(error)
+          throw error
+        }
         resolve(answer)
       })
     })

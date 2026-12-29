@@ -30,7 +30,7 @@ The catalog offers three downloads. Role labels are suggestions and do not bind 
 
 **Sizing guidance.** Allow 22 GB of disk space per download. Reserve memory for context, the runtime, other applications and the OS. Thingmote starts one slot of 16,384 tokens, or 32,768 tokens on a host with 48 GB or more, so a review of a larger project fits. A practical CPU target is 8 modern physical cores, AVX2 on x64 or NEON on ARM64, and high memory bandwidth. These are recommendations, not a measured performance floor. Run the team smoke test before committing to a long task. No inference CPU minimum applies when using a separate server. On hosts with less than 48 GiB total RAM the installer requires stopping one managed model before loading another. For both together, plan for 64 GB and check available memory.
 
-**Upgrading.** Previously downloaded weights and bindings stay on disk. Retired catalog entries no longer auto-start. Reassign affected seats or serve the cached weights externally and register the server. New managed endpoints use offsets 4 and 5 to avoid reusing retired ports.
+**Upgrading.** Previously downloaded weights and bindings stay on disk. The model cache is now `data/.thingmote-models/`. To reuse weights downloaded before the rename, stop the service and rename the earlier cache folder in `data/` to `.thingmote-models`. Otherwise the first start downloads them again. Retired catalog entries no longer auto-start. Reassign affected seats or serve the cached weights externally and register the server. Managed endpoints use offsets 5, 6 and 7 to avoid reusing retired ports.
 
 Review the linked model terms before installing. The first start downloads the selected Q4_K_M weights and a compatible llama.cpp runtime using curl and tar. The catalog pins revisions and verifies SHA-256 before use. Allow room for the download, the archive, the unpacked runtime and inference memory. Retrying resumes a partial download. If verification fails, check the file in .thingmote-models before replacing it. Preserve this private cache between restarts. You can set THINGMOTE_LLAMA_SERVER to an absolute path to your own trusted executable.
 
@@ -44,7 +44,7 @@ The server chooses how many layers fit on the GPU. Thingmote counts a GPU start 
 
 ### Running local models
 
-Wait for Ready before assigning work. The first local model supplies the global default only when no bindings exist. Other providers remain available through Add model and the adapter contract below. Use Workspace to change an individual member after launch. Local servers listen on loopback using a base of 11920 plus each model’s offset. Set THINGMOTE_PUBLIC_PORT before first use to choose another base. THINGMOTE_PUBLIC_SLOTS controls parallel contexts per model (1–8, default 1, 16,384 tokens each, or 32,768 on a host with 48 GB or more). Start with one slot on memory-constrained systems. Each loaded model uses additional memory. THINGMOTE_MODEL_SLOTS separately controls simultaneous smoke requests (default 2). More simultaneous requests can increase latency.
+Wait for Ready before assigning work. The first local model supplies the global default only when no bindings exist. Other providers remain available through Add model and the adapter contract below. Use Workspace to change an individual member after launch. Local servers listen on loopback using a base of 11920 plus each model’s offset. Set THINGMOTE_PUBLIC_PORT before first use to choose another base. THINGMOTE_PUBLIC_SLOTS controls parallel contexts per model (1–8, default 1, 16,384 tokens each, or 32,768 on a host with 48 GB or more). Start with one slot on memory-constrained systems. Each loaded model uses additional memory. THINGMOTE_MODEL_SLOTS separately sets how many requests Thingmote sends to one endpoint at a time. A project session detects it when unset, and a smoke test uses 2. More simultaneous requests can increase latency.
 
 Stop an idle model with `node thingmote.cjs public stop qwen38`. Stop preserves bindings and weights, so callers need to wait for another start. Exiting the service closes its managed inference children. Active installations with cached weights resume on startup. Independently hosted providers stay under their owner's control. Avoid stopping the service during work.
 
@@ -167,7 +167,7 @@ Use the installed, authenticated CLIs. Set the model IDs supported by your accou
 THINGMOTE_CODEX_MODEL=gpt-6.3-astra,gpt-6.2-sol,gpt-6.1-terra,onprem/Qwen3.8-Flash-Next,claude-sonnet-5,claude-opus-4-8 node thingmote.cjs bridge examples/cli-adapter.cjs 11888
 ```
 
-Each variable accepts comma-separated model IDs. The example uses a managed Codex provider with access to all six IDs. For a separate Claude CLI, move its model IDs to `THINGMOTE_CLAUDE_MODEL`. In another terminal, register the bridge once and start Thingmote with consensus voting.
+Each variable accepts comma-separated model IDs. The example uses a managed Codex provider with access to all six IDs. For a separate Claude CLI, move its model IDs to `THINGMOTE_CLAUDE_MODEL`. In another terminal, register the bridge once and start Thingmote.
 
 ```sh
 node thingmote.cjs add cli http://127.0.0.1:11888/v1
@@ -176,7 +176,7 @@ node thingmote.cjs models
 THINGMOTE_MODEL_SLOTS=2 node thingmote.cjs serve
 ```
 
-Use Models to override individual roles. Each request launches a fresh CLI process and sends the transcript to that provider. Every request runs in the same empty folder, because the CLI names its folder near the start of each request. That lets Claude through Codex read the CLI's instructions from its prompt cache, about 10,000 tokens per request. GPT through Codex reuses no cache between requests. The model list reflects configuration. Test actual access before starting a team. Output budgets and schemas are prompt instructions. A full project can make hundreds of calls even at low reasoning effort.
+Use Models to override individual roles. Each request launches a fresh CLI process and sends the transcript to that provider. Every request runs in the same empty folder, because the CLI names its folder near the start of each request. That lets Claude through Codex read the CLI's instructions from its prompt cache, about 10,000 tokens per request. The bridge also replaces the Codex CLI's built-in coding-agent instructions with one line, because Thingmote's own system message carries the instructions that matter. That saves about 5,000 input tokens per request. GPT through Codex reuses no cache between requests. The model list reflects configuration. Test actual access before starting a team. Output budgets and schemas are prompt instructions. A full project can make hundreds of calls even at low reasoning effort.
 
 ## Provider and adapter contract
 

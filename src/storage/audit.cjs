@@ -26,7 +26,8 @@ function audit(id) {
     files = [],
     sessions = [],
     issues = []
-  const directions = new Map()
+  const directions = new Map(),
+    submitted = new Map()
   function verifyMessage(e, q, discussion = false) {
     assert(!e.truncated && !e.defaulted && e.raw && q.cards[e.evidence], 'Invalid private response')
     const parsed = voting.protocols.includes(q.protocol)
@@ -101,12 +102,15 @@ function audit(id) {
     const ballots = [...q.voters.values()]
     const verified = voting.verifiedDispute(q.disputePolicy)
     const consensus = q.policy === 'consensus'
+    const clean = text => voting.anonymous(text, q.disputePolicy)
     assert(voting.ballotRule(q.policy, ballots, q.disputePolicy).disputed, 'Dispute outside the margin')
     if (e.type === 'Disputed') {
       assert(!q.dispute && e.actor === 0 && roster.has(e.to) && e.to !== q.maker, 'Invalid independent reviewer')
-      const sides = disputes.argumentsFor(ballots, voting.anonymous, consensus, verified)
+      const open = !!voting.policyOf(q.disputePolicy).open
+      const sides = disputes.argumentsFor(ballots, clean, consensus, verified, open)
       assert.deepEqual(e.supporting, sides.supporting)
       assert.deepEqual(e.opposing, sides.opposing)
+      assert.deepEqual(e.abstaining, sides.abstaining)
       q.dispute = e
     } else {
       assert(q.dispute && !q.resolved, 'Invalid dispute sequence')
@@ -114,7 +118,7 @@ function audit(id) {
         assert(!q.finding && e.actor === q.dispute.to && e.to === 0, 'Invalid investigation')
         if (verified && ballots.some(b => b.proof) && e.text !== 'The independent check was inconclusive.')
           assert(
-            ballots.some(b => b.proof && voting.anonymous(b.proof) === e.text),
+            ballots.some(b => b.proof && clean(b.proof) === e.text),
             'Missing investigator evidence'
           )
         q.finding = e
@@ -131,7 +135,7 @@ function audit(id) {
         )
         if (verified && ballots.some(b => b.proof))
           assert(
-            ballots.some(b => b.proof && voting.anonymous(b.proof) === e.text),
+            ballots.some(b => b.proof && clean(b.proof) === e.text),
             'Missing resolution evidence'
           )
         q.plan = e
@@ -207,10 +211,24 @@ function audit(id) {
     }
     // Scope questions may be followed by a sentence clarifying boundaries.
     assert(typeof e.question === 'string' && /\S\?(?:\s|$)/.test(e.question), 'Decision missing a question')
-    const eligible = new Set(roster)
     const reviewed = sessionsById.get(e.session)
+    // A panel round records its members. They come from the roster and never include the author.
+    if (e.panel)
+      assert(
+        e.panel.every(id => roster.has(id) && id !== e.maker),
+        'Invalid review panel'
+      )
+    const eligible = new Set(e.panel || roster)
     // Authors do not vote on their own work. Retired sessions recorded this as authorPolicy.
-    if (reviewed?.reviewPolicy === 'independent-v1' || reviewed?.authorPolicy === 'single-v1') eligible.delete(e.maker)
+    if (['independent-v1', 'panel-v1'].includes(reviewed?.reviewPolicy) || reviewed?.authorPolicy === 'single-v1')
+      eligible.delete(e.maker)
+    // Under open rules the author of the disputed version does not vote on its resolution either.
+    if (
+      e.resolutionOf &&
+      ['independent-v1', 'panel-v1'].includes(reviewed?.reviewPolicy) &&
+      voting.policyOf(reviewed.disputePolicy).open
+    )
+      eligible.delete(rounds.get(e.resolutionOf).maker)
     assert(eligible.size > 0)
     assert.equal(e.expected, eligible.size)
     assert.equal(e.protocol, sessionsById.get(e.session)?.votingProtocol, 'Protocol mismatch')
@@ -231,6 +249,7 @@ function audit(id) {
       tests: e.tests,
       submission: e.submission,
       eligible,
+      screen: !!e.panel,
       phase: 'initial',
       initial: new Map(),
       discussion: new Set()
@@ -306,7 +325,8 @@ function audit(id) {
             !q.voters.size,
           'Invalid single round'
         )
-        assert.equal(voting.reviewReason(q.policy, [...q.initial.values()], q), null, 'Required review skipped')
+        if (!q.screen)
+          assert.equal(voting.reviewReason(q.policy, [...q.initial.values()], q), null, 'Required review skipped')
         q.voters = new Map(q.initial)
         q.phase = 'single'
       }
@@ -349,6 +369,9 @@ function audit(id) {
         if (e.challenge || (voting.policyOf(q.disputePolicy).symmetric && q.comparison.blocked)) {
           assert(!e.resolution && !q.dispute)
           expected = false
+        } else if (q.screen) {
+          assert(e.screen && e.singleRound && !e.resolution, 'Panel rounds have one ballot each')
+          expected = e.ballots.filter(b => voting.isRejection(b, q.disputePolicy)).length < 2
         } else if (q.resolutionOf || (q.policy === 'consensus' && !rule.disputed))
           expected = rule.ratified && !q.comparison.blocked
         else if (q.dispute || (q.disputePolicy && rule.disputed)) {
@@ -389,9 +412,33 @@ function audit(id) {
       const content = fs.readFileSync(storage.artifact(id, e.session, e.version))
       assert.equal(crypto.createHash('sha256').update(content).digest('hex'), e.digest)
       files.push({ session: e.session, version: e.version, bytes: content.length, sha256: e.digest })
+      submitted.set(e.session + '/' + e.version, e.id)
     }
-    if (e.type === 'Approved')
+    if (e.type === 'Approved') {
       assert(files.some(f => f.session === e.session && f.version === e.version && f.sha256 === e.digest))
+      // The task workflow releases a version only after its team accepted it in a release vote.
+      if (sessionsById.get(e.session)?.workflowPolicy === 'tasks-v1')
+        assert(
+          [...rounds.values()].some(
+            q =>
+              q.session === e.session &&
+              q.maker === e.actor &&
+              !q.resolutionOf &&
+              q.accepted === true &&
+              q.id > submitted.get(e.session + '/' + e.version) &&
+              q.question === 'Release version ' + e.version + ' as meeting the brief?'
+          ),
+          'Version approved without an accepted release vote'
+        )
+    }
+  }
+  // The activity chain links every block to the one before it. An edited block breaks the links.
+  if (r.chain) {
+    storage.verify(r.chain)
+    assert(
+      r.chain.blocks.every(b => !b.details.event || b.details.event <= r.events.length),
+      'Activity chain names an event the journal does not have'
+    )
   }
   for (const [i, e] of r.events.entries()) {
     assert.equal(e.id, i + 1, 'Event sequence gap')

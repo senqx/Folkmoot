@@ -73,8 +73,15 @@ function createHub({ host, instance, pages }) {
     )
   }
   // A team engine reads hub state through this narrow view.
-  const engineContext = { host, pages, shelf, shared, projects: () => projects }
-  for (let t of teams) if (t.status === 'live') bootstrap(t)
+  const engineContext = { host, pages, shelf, shared, storeTeams: () => storeTeams(), projects: () => projects }
+  // One unreadable team must not keep every other team offline. It shows as Off.
+  for (let t of teams)
+    if (t.status === 'live')
+      try {
+        bootstrap(t)
+      } catch (error) {
+        console.error('Team %d could not be loaded at startup. %s', t.id, error.message)
+      }
   function describe(t) {
     let e = engines.get(t.id)
     const { library, ...info } = t
@@ -182,6 +189,8 @@ function createHub({ host, instance, pages }) {
       !projects.some(p => p.team === t.id && liveRuns.has(p.id)),
       'Stop development before deleting the team.'
     )
+    // An interrupted session can resume only with this team.
+    requireThat(!interruptedFor(t.id), 'Resume or discard the interrupted project before deleting the team.')
     requireThat(c.confirm === t.name, 'Type the exact team name.')
     const engine = engines.get(t.id)
     const file = teamFile(t),
@@ -327,6 +336,11 @@ function createHub({ host, instance, pages }) {
         t.managerBrief = c.managerBrief.trim()
       }
       if (t.purpose !== c.purpose.trim()) delete t.suggested
+      // The interview answers follow the goal, so a later suggestion is not planned for the old one.
+      if (t.answers && t.answers.goal !== c.purpose.trim()) {
+        t.answers.goal = c.purpose.trim()
+        delete t.answers.kind
+      }
       t.purpose = c.purpose.trim()
       t.channel = 'chat'
     } else {
@@ -340,8 +354,16 @@ function createHub({ host, instance, pages }) {
         t.members = []
         t.repairRole = 0
         t.manual = false
-        let context = t.answers
-          ? '\nGoal: ' + t.purpose + '\nFirst result: ' + t.answers.first + '\nPriority: ' + t.answers.focus
+        // Only what the user actually answered. A brief stays within the limit an agent edit accepts.
+        const context = t.answers
+          ? [
+              ['Goal', t.purpose],
+              ['First result', t.answers.first],
+              ['Priority', t.answers.focus]
+            ]
+              .filter(([, value]) => value)
+              .map(([label, value]) => '\n' + label + ': ' + value)
+              .join('')
           : ''
         t.roles.forEach((r, role) => {
           for (let i = 0; i < r.count; i++)
@@ -350,8 +372,13 @@ function createHub({ host, instance, pages }) {
               role,
               effort: 0,
               ready: false,
-              brief:
-                'Your responsibility is to ' + r.work + '. ' + methods[t.members.length % methods.length][1] + context
+              brief: (
+                'Your responsibility is to ' +
+                r.work +
+                '. ' +
+                methods[t.members.length % methods.length][1] +
+                context
+              ).slice(0, 2500)
             })
         })
       } else if (c.action === 'manual') {
@@ -675,10 +702,11 @@ function createHub({ host, instance, pages }) {
         goodText(p.name, 70) && goodText(p.brief, 1200) && typeof p.criteria === 'string' && p.criteria.length <= 500,
         'Provide a name and a brief.'
       )
-      storage.dir('projects', String(p.id))
       next.push(p)
       record('Project created')
       if (c.team != null) assign(c.team)
+      // Only an accepted project gets a folder. A leftover one would block Open activity for this ID.
+      storage.dir('projects', String(p.id))
     } else if (c.action === 'assign' && p.status === 'Unassigned') assign(c.team)
     else if (c.action === 'answer' && p.status === 'Clarifying') {
       const brief = p.brief.trim().length < 15
@@ -695,6 +723,11 @@ function createHub({ host, instance, pages }) {
       (c.action === 'finish' && p.status === 'Active')
     ) {
       requireThat(!liveRuns.has(p.id), 'Stop or finish development first.')
+      // A closed project can neither resume nor discard its interruption, which would keep the team locked.
+      requireThat(
+        !lastActivity.get(p.id)?.workflow.actions.includes('recover'),
+        'Resume or stop the interrupted session first.'
+      )
       requireThat(!engines.get(p.team)?.projectWork(p.id), 'Finish the outstanding project tasks first.')
       p.status = c.action === 'archive' ? 'Archived' : 'Finished'
       record(p.status)
@@ -768,7 +801,7 @@ function createHub({ host, instance, pages }) {
     const dest = storage.project(p.id),
       dir = storage.safe('library', 'team-' + id)
     requireThat(
-      !fs.existsSync(dest) && !fs.existsSync(teamFile(t)) && !fs.existsSync(dir),
+      (!fs.existsSync(dest) || !fs.readdirSync(dest).length) && !fs.existsSync(teamFile(t)) && !fs.existsSync(dir),
       'Destination is already in use.'
     )
     const slot = teams.findIndex(row => row.id === id),
@@ -869,6 +902,25 @@ function createHub({ host, instance, pages }) {
       requireThat(liveRuns.has(p.id), 'No live session')
       return liveRuns.get(p.id).answers.reply(c.request, c.text)
     }
+    // Roll back to a saved step. That step becomes the head. Later steps are discarded.
+    if (c.op === 'rollback') {
+      requireThat(!liveRuns.has(p.id), 'Stop the session before rolling back.')
+      requireThat(
+        Number.isSafeInteger(c.event) && handoff.savedSteps(p.id).includes(c.event),
+        'Choose a saved step of this project.'
+      )
+      const current = readJournal(p.id)
+      // A request made for an earlier state must not discard work added since.
+      requireThat(c.head == null || c.head === current.events?.length, 'The project changed. Check its latest step.')
+      const saved = handoff.loadStep(p, c.event).data.journal
+      requireThat(
+        saved.team === p.team && recovery.sameRoster(team.people(), saved.actors),
+        'The roster changed after this step. It can no longer continue from there.'
+      )
+      const r = handoff.rewind(p, c.event)
+      remember(r)
+      return { ok: true, event: c.event, session: r.sessions.at(-1).id, discarded: current.events.length - c.event }
+    }
     // A saved interruption that can no longer be replayed must not hold the project.
     // Stopping it discards the resume point. Saved checkpoints stay on disk.
     if (c.op === 'stop' && !liveRuns.has(p.id)) {
@@ -900,6 +952,8 @@ function createHub({ host, instance, pages }) {
     }
     if (c.op === 'stop' || c.op === 'suspend') {
       requireThat(liveRuns.has(p.id), 'No running job')
+      // A stop approved for an earlier session must not end the one that followed it.
+      if (c.op === 'stop') requireThat(c.session == null || c.session === live.session, 'The active session changed.')
       if (c.op === 'suspend') {
         requireThat(c.session === journal(p.id)?.sessions.at(-1)?.id, 'The active session changed.')
         liveRuns.get(p.id).suspend = true
@@ -951,7 +1005,7 @@ function createHub({ host, instance, pages }) {
       throw Error('Recover the interrupted activity, or stop it to discard it, before starting another session.')
     }
     requireThat(
-      r.team === p.team && JSON.stringify(actors) === JSON.stringify(r.actors),
+      r.team === p.team && recovery.sameRoster(actors, r.actors),
       'Roster changed. Start a new project for this roster.'
     )
     requireThat(actors.length >= 3, 'At least three agents are required.')
@@ -968,7 +1022,9 @@ function createHub({ host, instance, pages }) {
       workflowPolicy: 'tasks-v1',
       repairPolicy: 'investigate-v1',
       acceptancePolicy: 'all-values-v1',
-      reviewPolicy: 'independent-v1',
+      directionPolicy: 'plain-words-v1',
+      networkPolicy: 'offline-v1',
+      reviewPolicy: 'panel-v1',
       votingProtocol: voting.protocol,
       votingPolicy: 'consensus',
       disputePolicy: voting.consensusPolicy,
@@ -1072,6 +1128,7 @@ function createHub({ host, instance, pages }) {
     }
     const meter = activity.utilization([0, ...actors.map(a => a.id)], undefined, session.utilization)
     controller.restoring = restoring
+    controller.session = session.id
     const gate = activity.pauseGate(controller.signal)
     controller.setPaused = (paused, id) => {
       requireThat(id === session.id, 'The active session changed. Refresh the project.')
@@ -1080,7 +1137,16 @@ function createHub({ host, instance, pages }) {
         else gate.resume()
         meter.pause(paused)
         r.paused = paused
-        save()
+        try {
+          save()
+        } catch (error) {
+          // Keep the gate and the offered actions in step when the journal cannot be written.
+          if (paused) gate.resume()
+          else gate.pause()
+          meter.pause(!paused)
+          r.paused = !paused
+          throw error
+        }
       }
       return { ok: true, paused }
     }
@@ -1104,17 +1170,25 @@ function createHub({ host, instance, pages }) {
     async function postToProject(...messages) {
       // A chat turn holds its own copy of this file across a model call. One can
       // start while the session is paused, so check again after the pause ends.
-      do {
-        while (assistant.isBusy(p.team) && !controller.signal.aborted)
-          await new Promise(resolve => setTimeout(resolve, 150))
-        await gate.wait()
-      } while (assistant.isBusy(p.team) && !controller.signal.aborted)
-      const db = fs.existsSync(localChat) ? JSON.parse(fs.readFileSync(localChat, 'utf8')) : {}
-      const rows = (db[p.id] ??= [])
-      if (messages.at(-1)?.receipt && rows.some(row => row.receipt === messages.at(-1).receipt)) return
-      rows.push(...messages)
-      rows.splice(0, Math.max(0, rows.length - 100))
-      atomic(localChat, db)
+      // A replay must not wait on a timer, or its next recorded step would find no event.
+      if (!recording?.replaying)
+        do {
+          while (assistant.isBusy(p.team) && !controller.signal.aborted)
+            await new Promise(resolve => setTimeout(resolve, 150))
+          await gate.wait()
+        } while (assistant.isBusy(p.team) && !controller.signal.aborted)
+      // The chat copy is a convenience. The journal already holds the message, so a damaged
+      // or locked chat file must not turn an approved or answered session into a stopped one.
+      try {
+        const db = fs.existsSync(localChat) ? JSON.parse(fs.readFileSync(localChat, 'utf8')) : {}
+        const rows = (db[p.id] ??= [])
+        if (messages.at(-1)?.receipt && rows.some(row => row.receipt === messages.at(-1).receipt)) return
+        rows.push(...messages)
+        rows.splice(0, Math.max(0, rows.length - 100))
+        atomic(localChat, db)
+      } catch (error) {
+        console.error('Could not copy a message of project %d to chat. %s', p.id, error.message)
+      }
     }
     async function askUser(actor, text, details) {
       const request = r.events.length + 1
@@ -1138,6 +1212,11 @@ function createHub({ host, instance, pages }) {
     if (!restoring) {
       const meta = teams.find(t => t.id === p.team)
       const roles = team.roleNames().map((name, i) => ({ name, color: team.roleColors?.()[i] || '#4485ed' }))
+      // The launched team is the source. The draft it was created from can be out of date.
+      const current = team.profile?.() || {
+        repairRole: meta.repairRole || 0,
+        efforts: (meta.members || []).map(a => a.effort || 0)
+      }
       const profile = {
         objective: [p.name, p.brief, p.criteria],
         teamName: meta.name,
@@ -1147,10 +1226,10 @@ function createHub({ host, instance, pages }) {
           role: roles.findIndex(x => x.name === a.role),
           pet: a.pet ?? a.id,
           brief: a.brief,
-          effort: meta.members?.[i]?.effort || 0,
+          effort: current.efforts[i] ?? 0,
           ready: true
         })),
-        repairRole: meta.repairRole || 0,
+        repairRole: current.repairRole,
         model: meta.model || 'Local model'
       }
       // Notes written when an agent's model changed. Each reaches only that agent's work prompts.
@@ -1176,8 +1255,11 @@ function createHub({ host, instance, pages }) {
     const write = (name, body) => {
       controller.signal.throwIfAborted()
       if (restoring && fs.existsSync(output(name))) {
-        if (fs.readFileSync(output(name), 'utf8') !== body) throw recovery.mismatch('Artifact changed: ' + name)
-        return
+        if (fs.readFileSync(output(name), 'utf8') === body) return
+        if (recording?.replaying) throw recovery.mismatch('Artifact changed: ' + name)
+        // Written by a later step that the restored journal no longer contains. Keep it under
+        // another name, so the continued session can save its own file.
+        renameLocal(output(name), output(name) + '.' + crypto.randomUUID() + '.superseded')
       }
       if (recording?.replaying) throw recovery.mismatch('Missing artifact: ' + name)
       fs.mkdirSync(pathLib.dirname(output(name)), { recursive: true })
@@ -1350,7 +1432,9 @@ function createHub({ host, instance, pages }) {
         if (latest && (r.running || r.status === 'Interrupted' || !r.chain)) throw Error('Incomplete activity journal.')
         storage.ledger(p, r)
       }
-      if (latest && latest > r.events.length) throw Error('A newer checkpoint exists.')
+      // A damaged copy of a later step says nothing about the journal. Only a readable one does.
+      if (handoff.savedSteps(p.id).some(step => step > r.events.length && handoff.intact(p, step)))
+        throw Error('A newer checkpoint exists.')
       remember(readJournal(p.id))
     } catch (error) {
       if (!latest || (error.code && error.code !== 'RECOVERY_MISMATCH')) throw error
@@ -1359,20 +1443,28 @@ function createHub({ host, instance, pages }) {
         .filter(k => k.startsWith('session-'))
         .sort((a, b) => Number(b.slice(8)) - Number(a.slice(8)))[0]
       const archived = previous && storage.history(p.id, previous).journal
-      const r = archived?.events.length >= latest ? archived : handoff.lastStep(p).data.journal
-      requireThat(r.team === p.team, 'Restore the original team before recovering this project.')
-      if (fs.existsSync(file))
-        fs.copyFileSync(file, file + '.' + crypto.randomUUID() + '.damaged', fs.constants.COPYFILE_EXCL)
-      const through = r.recovery ? r.events.at(-2).id : r.events.length
-      console.warn('Project %d restored through event %d. Original journal preserved.', p.id, through)
-      if (r.recovery) {
-        r.events.at(-1).text =
-          'Live journal damaged. Restored through event ' + through + '. Resume activity to continue.'
-        delete r.chain
-        storage.ledger(p, r)
-        recovery.seal(r)
+      const step = handoff.savedSteps(p.id).find(step => handoff.intact(p, step))
+      const complete = archived?.events.length >= (step || 1)
+      requireThat(complete || step, 'No verified activity checkpoint is available.')
+      if (complete) {
+        requireThat(archived.team === p.team, 'Restore the original team before recovering this project.')
+        if (fs.existsSync(file))
+          fs.copyFileSync(file, file + '.' + crypto.randomUUID() + '.damaged', fs.constants.COPYFILE_EXCL)
+        console.warn('Project %d restored through event %d. Original journal preserved.', p.id, archived.events.length)
+        atomic(file, archived)
+        return remember(archived)
       }
-      atomic(file, r)
+      requireThat(
+        handoff.loadStep(p, step).data.journal.team === p.team,
+        'Restore the original team before recovering this project.'
+      )
+      // The journal, files and later checkpoints that no longer fit move to a hidden folder
+      // of the project. A stale checkpoint left in place would trigger this again at every start.
+      const r = handoff.rewind(p, step, {
+        keep: true,
+        note: 'Live journal damaged. Restored through event ' + step + '. Resume activity to continue.'
+      })
+      console.warn('Project %d restored through event %d. Original files preserved.', p.id, step)
       remember(r)
     }
   }
@@ -1506,7 +1598,14 @@ function createHub({ host, instance, pages }) {
         }
       if (action === 'pause' && !liveRuns.has(p.id)) return p.name + ' is interrupted. Use /resume to continue it.'
       if (action === 'resume' && !liveRuns.has(p.id)) {
-        projectRuntime({ op: 'recover', registry: true, project: p.id, session })
+        // Recovery finishes later. Without a handler a failed replay would end the whole service.
+        Promise.resolve(projectRuntime({ op: 'recover', registry: true, project: p.id, session })).catch(error => {
+          try {
+            channelsService.notify(id, p.name + ' · Could not resume. ' + String(error?.message || error).slice(0, 300))
+          } catch {
+            console.error('Could not resume project %d. %s', p.id, error?.message)
+          }
+        })
         return p.name + ' · Continuing the interrupted session'
       }
       projectRuntime({ op: action, project: p.id, session })

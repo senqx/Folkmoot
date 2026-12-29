@@ -124,12 +124,15 @@ async function portable(t, answer = () => '') {
     )
   })
   let server
-  t.after(async () => {
+  const halt = async () => {
     if (server && server.exitCode === null && server.signalCode === null)
       await new Promise(done => {
         server.once('exit', done)
         server.kill()
       })
+  }
+  t.after(async () => {
+    await halt()
     fixture.close()
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
   })
@@ -170,7 +173,7 @@ async function portable(t, answer = () => '') {
       headers: { origin: url, 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     })
-  return { root, base, url, calls, cli, node, serve, post }
+  return { root, base, url, calls, cli, node, serve, halt, post }
 }
 
 test('Team Hub routes require confirmation and reject stale or secondary grants', async t => {
@@ -349,7 +352,7 @@ test(
                       : system.startsWith('Write a short handoff')
                         ? 'Keep moves deterministic.'
                         : 'Ready.'
-    const { root, base, url, calls, cli, serve, post } = await portable(t, answer)
+    const { root, base, url, calls, cli, serve, halt, post } = await portable(t, answer)
     await cli('add', 'fixture', base)
     await cli('bind', 'fixture', 'alpha')
     await serve()
@@ -399,7 +402,7 @@ test(
     assert.equal((await control('pause')).status, 200)
     const reply = () => cli('answer', '1', String(waiting.questions[0].id), 'Approve these acceptance tests.')
     await reply()
-    await assert.rejects(reply())
+    await assert.rejects(reply(), /That action is unavailable in the current state/)
     const held = await readProject(1)()
     await wait(250)
     assert.equal((await readProject(1)()).events.length, held.events.length)
@@ -455,6 +458,85 @@ test(
     assert.ok(noted.length > 0)
     assert.ok(noted.every(c => c.system.startsWith('You are A1,')))
 
+    // Rolling back makes a saved step of the first session the head. The repair session,
+    // its files and every later checkpoint are discarded, and the team continues from there.
+    const steps = JSON.parse(await cli('rollback', '1'))
+    const target = steps.find(s => s.session === 1 && s.type === 'Submitted').event
+    const tail = path.join(root, 'data', 'projects', '1', 'artifacts', '2')
+    assert.ok(fs.existsSync(tail) && steps[0].event > target)
+    const rollback = body => post('/local', { op: 'rollback', project: 1, ...body })
+    assert.equal((await rollback({ event: target + 1 })).status, 400, 'Only saved steps are accepted')
+    assert.equal((await rollback({ event: target, head: 1 })).status, 400, 'A stale request is refused')
+    const rolled = JSON.parse(await cli('rollback', '1', String(target)))
+    assert.deepEqual([rolled.event, rolled.session, rolled.discarded], [target, 1, journal.events.length - target])
+    journal = await readProject(1)()
+    assert.equal(journal.status, 'Interrupted')
+    assert.equal(journal.sessions.length, 1)
+    assert.deepEqual(
+      journal.events.map(e => e.id),
+      Array.from({ length: target + 1 }, (_, i) => i + 1)
+    )
+    assert.match(journal.events.at(-1).text, new RegExp('Rolled back to step ' + target))
+    assert.equal(Math.max(...journal.savedSteps), target)
+    assert.ok(!fs.existsSync(tail), 'Files of the discarded session are gone')
+    assert.deepEqual(
+      fs.readdirSync(path.join(root, 'data', 'projects', '1')).filter(name => name.startsWith('.discarded')),
+      []
+    )
+    assert.deepEqual(JSON.parse(await cli('history', '1')), [])
+    // A restart with a damaged journal restores the last readable step once. The damaged
+    // journal is kept, and a damaged checkpoint is neither used nor a reason to restore.
+    const folder = path.join(root, 'data', 'projects', '1')
+    const kept = () => fs.readdirSync(folder).filter(name => name.startsWith('.discarded'))
+    const stray = path.join(folder, 'checkpoints', '999.json.gz')
+    await halt()
+    fs.writeFileSync(stray, 'damaged')
+    await serve()
+    assert.deepEqual(kept(), [], 'A healthy journal is not replaced because of a damaged checkpoint')
+    assert.match((await readProject(1)()).events.at(-1).text, /Rolled back to step/)
+    await halt()
+    fs.writeFileSync(path.join(folder, 'journal.json'), '{"project":1,"events":[')
+    await serve()
+    journal = await readProject(1)()
+    assert.equal(journal.status, 'Interrupted')
+    assert.match(journal.events.at(-1).text, new RegExp('Live journal damaged. Restored through event ' + target))
+    assert.equal(Math.max(...journal.savedSteps), target)
+    const [aside] = kept()
+    assert.equal(kept().length, 1)
+    assert.equal(fs.readFileSync(path.join(folder, aside, 'journal.json'), 'utf8'), '{"project":1,"events":[')
+    assert.ok(fs.existsSync(path.join(folder, aside, 'checkpoints', '999.json.gz')))
+    await halt()
+    await serve()
+    assert.equal(kept().length, 1, 'The restore is not repeated')
+    // The step was saved with the earlier model of A1. Resuming needs the same assignments.
+    await assert.rejects(cli('recover', '1'), /model assignments changed/)
+    const again = await (await binding(1)).json()
+    const restore = { ...change, stamp: again.stamp, model: 'alpha' }
+    assert.equal((await binding(1, restore)).status, 200)
+    await cli('recover', '1')
+    journal = await waitForJournal(readProject(1))
+    assert.equal(journal.status, 'Ready for inspection', JSON.stringify(journal.events.at(-1)))
+    assert.equal(journal.sessions.length, 1)
+    assert.ok(journal.events.some(e => e.type === 'Resumed' && e.id > target))
+    assert.equal(JSON.parse(await cli('audit', '1')).incomplete.length, 0)
+    assert.match(await cli('check', '1'), /"passed": true/)
+    // The audit refuses an approval no release vote accepted, and an edited activity chain.
+    const record = path.join(root, 'data', 'projects', '1', 'journal.json')
+    const original = fs.readFileSync(record, 'utf8')
+    const forge = change => {
+      const copy = JSON.parse(original)
+      change(copy)
+      fs.writeFileSync(record, JSON.stringify(copy))
+    }
+    try {
+      forge(copy => (copy.events.findLast(e => e.type === 'Approved').actor = 7))
+      await assert.rejects(cli('audit', '1'), /Version approved without an accepted release vote/)
+      forge(copy => (copy.chain.blocks[1].details.forged = true))
+      await assert.rejects(cli('audit', '1'), /Invalid activity block 1/)
+    } finally {
+      fs.writeFileSync(record, original)
+    }
+
     // Projects and teams respect confirmation, revisions and the team limit.
     const listed = (await (await fetch(url + '/projects')).json())[0]
     const remove = { action: 'delete', id: 1, revision: listed.revision, confirm: listed.name }
@@ -463,7 +545,7 @@ test(
     await cli('finish', '1')
     await cli('archive', '1')
     await cli('continue', '1')
-    assert.equal(JSON.parse(await cli('history', '1')).length, 4)
+    assert.equal(JSON.parse(await cli('history', '1')).length, 3)
     await cli('delete-project', '1', listed.name)
     assert(!fs.existsSync(path.join(root, 'data', 'projects', '1')))
     const preferences = body => (body ? post('/preferences', body) : fetch(url + '/preferences'))
@@ -478,10 +560,16 @@ test('Untrusted model text cannot authorize or execute work', () => {
   const { parsePlan } = require('../src/chat/chat.cjs')
   const choice = v => ({ message: { content: JSON.stringify(v) } })
   for (const action of ['apply', 'delete', 'start', 'exec', 'repair'])
-    assert.throws(() => parsePlan(choice({ action }), ['create', 'reply']))
-  assert.throws(() => parsePlan(choice({ action: 'create', name: 'x' }), ['create']))
-  assert.throws(() => parsePlan({ finish_reason: 'length', ...choice({ action: 'status' }) }, ['status']))
-  assert.throws(() => parsePlan(choice({ action: 'reply', message: 'ACTION:START' }), ['reply']))
+    assert.throws(() => parsePlan(choice({ action }), ['create', 'reply']), /Choose exactly one available action/)
+  assert.throws(() => parsePlan(choice({ action: 'create', name: 'x' }), ['create']), /Provide brief as plain text/)
+  assert.throws(
+    () => parsePlan({ finish_reason: 'length', ...choice({ action: 'status' }) }, ['status']),
+    /Return one complete, short JSON object/
+  )
+  assert.throws(
+    () => parsePlan(choice({ action: 'reply', message: 'ACTION:START' }), ['reply']),
+    /Provide message as plain text/
+  )
   assert.deepEqual(parsePlan(choice({ action: 'status', op: 'delete', project: 99 }), ['status']), { action: 'status' })
 })
 
@@ -520,9 +608,9 @@ test('Cancelling a question clears pending state and rejects stale replies', asy
   const queue = inputQueue(controller.signal, () => {}, r)
   const waiting = queue.ask(1, 'Which view?')
   controller.abort()
-  await assert.rejects(waiting)
+  await assert.rejects(waiting, { name: 'AbortError' })
   assert.equal(r.questions.length, 0)
-  assert.throws(() => queue.answer(1, 'First'))
+  assert.throws(() => queue.answer(1, 'First'), /Select a pending question/)
 })
 
 test('Quoted prose is never read as an option', () => {
@@ -591,7 +679,7 @@ test('Sandbox optimizer accepts targets below the research goal', () => {
     ]
   }
   for (const goal of [0, 60, 95, 100]) validatePlan({ ...config, goal })
-  for (const goal of [-1, 101]) assert.throws(() => validatePlan({ ...config, goal }))
+  for (const goal of [-1, 101]) assert.throws(() => validatePlan({ ...config, goal }), /Check target, defect rate/)
 })
 
 test('Offline startup refuses a missing managed model before provisioning', async t => {

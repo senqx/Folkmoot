@@ -4,7 +4,12 @@ const { installation } = require('./helpers.cjs')
 const { assess, validate } = require('../src/models/smoke.cjs')
 const cases = Array.from({ length: 8 }, (_, i) => ({ text: 'decision ' + i, yes: i < 4 }))
 test('reject unbalanced, duplicated and unlabeled smoke cases', () => {
-  for (const x of [cases.slice(0, 4), cases.concat(cases), [{}, ...cases.slice(1)]]) assert.throws(() => validate(x))
+  for (const [x, why] of [
+    [cases.slice(0, 4), /Use equal numbers of expected approvals and rejections/],
+    [cases.concat(cases), /Use distinct examples/],
+    [[{}, ...cases.slice(1)], /Each example needs a decision and an expected answer/]
+  ])
+    assert.throws(() => validate(x), why)
 })
 test('even and odd rosters, separate sensitivity floors, and missing votes', () => {
   const agents = Array.from({ length: 21 }, () => ({ answers: cases.map(c => c.yes) }))

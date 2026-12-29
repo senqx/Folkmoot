@@ -24,7 +24,10 @@ const protocols = ['deliberation-v2', protocol]
 // assisted            Ballots receive measured browser results as evidence card E3.
 // symmetric           80% in either direction decides at once. Only a split is discussed.
 // discussesProof      A proven NO is discussed once before the final ballot.
-const consensusPolicy = 'consensus-v8'
+// open                Agents see the whole goal, the whole source and the count of the ballots. Only the
+//                     identity behind a ballot stays hidden. The author of a version does not vote on
+//                     the resolution of its dispute, and abstentions are listed apart from objections.
+const consensusPolicy = 'consensus-v9'
 const explicitSupport = { verified: true, provenBlocks: true, reasoned: true, escalates: true, rejects: 'no' }
 const policies = {
   'margin-v1': { rejects: 'not-yes' },
@@ -52,7 +55,9 @@ const policies = {
   // A clear majority on either side decides at once. A proven NO declines without discussion.
   'consensus-v7': { ...explicitSupport, assisted: true, symmetric: true },
   // v7, except that a proven NO opens the discussion. A lone unproven NO still does not.
-  [consensusPolicy]: { ...explicitSupport, assisted: true, symmetric: true, discussesProof: true }
+  'consensus-v8': { ...explicitSupport, assisted: true, symmetric: true, discussesProof: true },
+  // v8 with open results. See open above.
+  [consensusPolicy]: { ...explicitSupport, assisted: true, symmetric: true, discussesProof: true, open: true }
 }
 // Sessions saved before rules were recorded behave like margin-v1 or consensus-v2.
 function policyOf(version) {
@@ -304,7 +309,16 @@ function parse(raw, ids, discussion = false, optionalCorrection = false) {
     throw Error('Give a specific correction for NO.')
   return { yes: x.vote === 'YES', evidence: x.evidence, reason, correction }
 }
-function anonymous(text) {
+// Hide who wrote a statement. Rules before open also removed counts, times and words about voting,
+// which cut facts such as 0:59 or 3-2 out of a reason. Open rules keep them. A bare A1 is left
+// alone there, because acceptance scenarios use the same ids.
+function anonymous(text, policy) {
+  if (policyOf(policy).open)
+    return text
+      .replace(/\b(?:A0\d+|(?:agent|voter|reviewer|bot|author)\s*#?\d+)\b/gi, '[role]')
+      .replace(/\b(?:I\s+)?(?:voted?|choose|answer)\s+(?:yes|no)\b|^(?:yes|no)\s*[:.,-]/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim()
   return text
     .replace(/\b(?:A0*\d+|(?:agent|voter|reviewer|bot|author)\s*#?\d+)\b/gi, '[role]')
     .replace(/\b(?:I\s+)?(?:voted?|choose|answer)\s+(?:yes|no)\b|^(?:yes|no)\s*[:.,-]/gi, '')
@@ -320,7 +334,8 @@ function reviewClaims(rows, cards, policy) {
     rows.map(b => ({
       evidence: b.evidence,
       reason: (b.proof ? b.proof + ' · ' : '') + b.reason
-    }))
+    })),
+    policy
   )
   return claims.length ? claims : ['E1/E2 Compare the proposal with its requirements.']
 }
@@ -345,13 +360,14 @@ function verifiedClaims(rows, cards, assessment = false) {
     return ['E1/E2 Check the requirement against the submission and any executed results.']
   return mix(facts)
 }
-function mix(rows) {
+function mix(rows, policy) {
   const distinct = new Map()
   for (const row of rows) {
     const reason = anonymous(
       (row.nonblocking ? 'Unverified claim to check: ' : '') +
         row.reason +
-        (row.correction && !row.nonblocking ? ' ' + row.correction : '')
+        (row.correction && !row.nonblocking ? ' ' + row.correction : ''),
+      policy
     )
     if (!reason) continue
     const key = reason.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
@@ -681,7 +697,8 @@ async function deliberate({
   retryReview,
   version = protocol,
   independent = false,
-  executable = false
+  executable = false,
+  screen = false
 }) {
   const verified = verifiesClaims(disputePolicy)
   const observation = policyOf(disputePolicy).assisted ? executionCard(check, tests) : null
@@ -689,12 +706,16 @@ async function deliberate({
     ids = Object.keys(cards)
   // Reviewers need the entire source, including the middle.
   if (proposal?.fullSource) cards.E2 = evidence
+  // Open rules show the whole goal as well.
+  if (policyOf(disputePolicy).open) cards.E1 = goal + direction
+  const clean = text => anonymous(text, disputePolicy)
   const voters = independent ? actors.filter(a => a.id !== maker.id) : actors
   if (!voters.length) throw Error('No independent reviewers available')
   const q = event('Voting', question, {
     question,
     expected: voters.length,
     maker: maker.id,
+    ...(screen ? { panel: voters.map(a => a.id) } : {}),
     ...(resolutionOf ? { resolutionOf, proposalId } : {}),
     proposal,
     protocol: version,
@@ -815,6 +836,41 @@ async function deliberate({
   }
   const initial = await phase('initial')
   if (initial.includes(null)) return incomplete()
+  // A panel screens a submission for the team. Two or more objections return it. Anything else
+  // goes to the full vote, so the panel never approves on its own.
+  if (screen) {
+    const comments = initial
+      .filter(b => isRejection(b, disputePolicy))
+      .map(b => ({ from: b.actor, to: maker.id, text: message(b) }))
+    const accepted = comments.length < 2
+    const comparison = compare(initial, initial, check, version, disputePolicy)
+    const { yes, no, abstained } = tally(initial)
+    event(
+      'Decision',
+      'Panel · ' +
+        (accepted ? 'sent to the team' : 'returned') +
+        ' · ' +
+        yes +
+        ' yes · ' +
+        no +
+        ' no · ' +
+        abstained +
+        ' abstained',
+      {
+        ...base,
+        screen: true,
+        singleRound: true,
+        yes: accepted,
+        ballots: initial,
+        maker: maker.id,
+        comments,
+        notes: [],
+        comparison,
+        protocol: version
+      }
+    )
+    return { id: q.id, accepted, comments, notes: [], comparison }
+  }
   const review = reviewReason(policy, initial, { check, tests, resolutionOf, disputePolicy, executable })
   let ballots = initial
   if (review) {
@@ -855,14 +911,21 @@ async function deliberate({
       call,
       decision: q.id,
       ballots,
-      clean: anonymous,
+      clean,
+      open: !!rule.open,
+      count: shortBallot ? tally(ballots) : undefined,
       digest,
       askOperator,
       holdVote: async (plan, proposalId) => {
         const action =
           plan.action === 'proceed' ? 'proceed with the unchanged submission' : 'return the submission for revision'
         const result = await deliberate({
-          actors,
+          // Under open rules the author of the disputed version does not vote on its resolution,
+          // and the voters read the whole submission.
+          actors: rule.open && independent ? actors.filter(a => a.id !== maker.id) : actors,
+          ...(rule.open && proposal?.fullSource
+            ? { proposal: { summary: 'Resolution · ' + action, context: goal, files: [], fullSource: true } }
+            : {}),
           policy,
           version,
           disputePolicy,
@@ -892,7 +955,7 @@ async function deliberate({
           proposalId
         })
         if (result.comments.length)
-          event('Feedback delivered', result.comments.map(c => anonymous(c.text)).join('\n'), {
+          event('Feedback delivered', result.comments.map(c => clean(c.text)).join('\n'), {
             actor: 0,
             to: 0,
             sourceDecision: result.id
@@ -910,7 +973,7 @@ async function deliberate({
     .map(b => ({
       kind: b.nonblocking ? 'unverified' : b.kind,
       to: maker.id,
-      text: anonymous(reasoned ? message(b) : b.reason)
+      text: clean(reasoned ? message(b) : b.reason)
     }))
   const resultLabel = decisionLabel({ disputePolicy, accepted, comparison, ballots, resolution, review })
   event('Decision', resultLabel, {
@@ -926,7 +989,15 @@ async function deliberate({
     resolution,
     resolutionOf
   })
-  return { id: q.id, accepted, comments, notes, comparison, resolution }
+  return {
+    id: q.id,
+    accepted,
+    comments,
+    notes,
+    comparison,
+    resolution,
+    count: shortBallot ? tally(ballots) : undefined
+  }
 }
 module.exports = {
   policyOf,

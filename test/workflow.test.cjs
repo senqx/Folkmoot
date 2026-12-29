@@ -236,9 +236,9 @@ test('workspace shares revisions, protects ballots and routes proposals without 
     JSON.parse(tree.read('manifest.json')).map(x => x.name),
     [file]
   )
-  assert.throws(() => tree.read('../journal.json'))
-  assert.throws(() => tree.read('s1-e10-A4-ballot.md'))
-  assert.throws(() => tree.publish({ ...e, text: 'Changed' }))
+  assert.throws(() => tree.read('../journal.json'), /File is not published/)
+  assert.throws(() => tree.read('s1-e10-A4-ballot.md'), /File is not published/)
+  assert.throws(() => tree.publish({ ...e, text: 'Changed' }), /Immutable revision conflict/)
   assert.equal(tree.propose(5, file, 'Wider panel'), 2)
   assert.equal(tree.read(file), e.text)
   tree.publish({ ...e, id: 15, actor: 5, text: 'Second revision' })
@@ -282,8 +282,8 @@ test('project tree maps real files, keeps the journal private, and verifies snap
   )
   const source = view.index().find(x => x.path === 'src/entry.js')
   assert.equal(view.read(source.key), 'hello')
-  assert.throws(() => view.read('journal.json'))
-  assert.throws(() => view.read('../journal.json'))
+  assert.throws(() => view.read('journal.json'), /Unknown revision/)
+  assert.throws(() => view.read('../journal.json'), /Unknown revision/)
   fs.writeFileSync(path.join(root, 'src', 'entry.js'), 'modified')
   assert.throws(() => view.read(source.key), /changed/)
 })
@@ -300,12 +300,12 @@ test('history binds instructions, proposals and ordered activity to a verifiable
   assert.equal(chain.blocks[2].previous, head)
   assert.equal(chain.blocks.length, 3)
   assert.ok(!JSON.stringify(chain).includes('private'))
-  assert.throws(() => verify(chain, head))
+  assert.throws(() => verify(chain, head), /Activity head mismatch/)
   const changed = structuredClone(r)
   changed.events[0].proposal.summary = 'Other'
-  assert.throws(() => ledger(p, changed))
+  assert.throws(() => ledger(p, changed), /Activity and journal disagree/)
   chain.blocks.splice(1, 1)
-  assert.throws(() => verify(chain))
+  assert.throws(() => verify(chain), /Invalid activity block 1/)
 })
 test('mid-project clarification accepts variable suggestions and custom answers', async () => {
   const r = { events: [] }
@@ -387,7 +387,7 @@ test('pause retains work until resume and abort releases every waiter', async ()
   g.pause()
   const pending = g.wait()
   c.abort()
-  await assert.rejects(pending)
+  await assert.rejects(pending, { name: 'AbortError' })
 })
 test('interruption advances the ledger once and retains incomplete votes', () => {
   const { interrupt } = require('../src/storage/recovery.cjs')

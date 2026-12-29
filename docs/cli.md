@@ -44,7 +44,7 @@ node thingmote.cjs help run --json
 | `teams [--json]` | List teams, states and voting seats. |
 | `agents TEAM [--json]` | Show agent roles and assigned models. |
 | `team-new FILE.json [--draft]` | Create a team from roles and agent instructions. Use --draft to review it or run a smoke test before launch. |
-| `smoke TEAM [ACTION [ARG [OPTION]]]` | Inspect team readiness. Use suggest, stop, assign PROVIDER MODEL or run CASES.json [--distributed|--individual]. Distributed mode shares evidence. Individual mode evaluates each agent separately. |
+| `smoke TEAM [ACTION [ARG [OPTION]]]` | Inspect team readiness. Use suggest, stop, assign PROVIDER MODEL or run CASES.json [--distributed\|--individual]. Distributed mode shares evidence. Individual mode evaluates each agent separately. |
 | `launch TEAM [--reviewed]` | Launch a configured team. Use --reviewed only to acknowledge a smoke result you have examined. |
 | `projects [--json]` | List projects, states and team IDs. |
 | `project-new TEAM NAME BRIEF CRITERIA` | Create a project. Quote arguments containing spaces. |
@@ -81,6 +81,7 @@ node thingmote.cjs help run --json
 | --- | --- |
 | `suspend PROJECT` | Save an interruption point and release the running session. |
 | `recover PROJECT` | Verify and resume an interruption with the current team. |
+| `rollback PROJECT [EVENT]` | List the saved steps of a stopped project. Add EVENT to make that step the head. Later steps, their files and their checkpoints are discarded. Then use recover. |
 | `export PROJECT FILE.thingmote.json [EVENT\|latest]` | Save private activity, including ballots. Choose a saved event or latest for the last verified step. Existing files are protected. Alias `save-activity`. |
 | `import FILE.thingmote.json [--team NAME]` | Preview a trusted file. Add --team NAME to restore a separate team and project, then use recover. Alias `open-activity`. |
 

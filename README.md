@@ -91,7 +91,7 @@ This sets the default for unassigned agents. Check overrides with `node thingmot
 | Test | The browser runs every scenario three times. A failure becomes a repair task with the steps, the expected result and what the build did. A hidden test must also fail when its action is removed. |
 | Repair | A separate agent investigates the first point of failure. The next developer must fix the assigned failures and keep every passing check green. Thingmote retains the previous version if the edit fails. |
 | Triage | When the build and a hidden test disagree, a third agent predicts the result without seeing either answer. The orchestrator settles a split. You decide only what the brief leaves open. |
-| Review | Every agent except the author votes privately. At least 80% YES approves and at least 80% NO returns the version. A split triggers one anonymous exchange and a final ballot. What the team cannot settle goes to the orchestrator and then to you. When two repairs that follow a rejected review both break the same approved test, you decide whether the test or the review is right. See [voting](docs/voting.md). |
+| Review | A panel of four agents from different model families and roles screens each version and returns it on two or more NO votes. Then every agent except the author votes privately. A reviewer can prove a lone objection with a scenario that fails in the browser. At least 80% YES approves and at least 80% NO returns the version. A split triggers one anonymous exchange and a final ballot. What the team cannot settle goes to the orchestrator and then to you. When two repairs that follow a rejected review both break the same approved test, you decide whether the test or the review is right. See [voting](docs/voting.md). |
 | Keep | Approval freezes the passing scenarios as a regression suite that later sessions must keep passing. |
 
 For the scorekeeper, a reset test that starts at zero can pass even if the button does nothing. Thingmote runs a control that omits the last action. If the assertion still passes, the test has failed to show that the action matters. [How a team works](docs/workflow.md#task-workflow)
@@ -139,7 +139,7 @@ For comparisons, record the commit, policy, model assignments, concurrency limit
 - [Contributing and running tests](.github/CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a bug or request a feature](https://github.com/senqx/Thingmote/issues/new/choose)
 - [Security and private reports](.github/SECURITY.md) · [Code of conduct](.github/CODE_OF_CONDUCT.md)
 
-Keep the service on loopback. Workspace data lives in `data/`. Back it up before upgrading. The first command after an upgrade from 0.1 moves older data into it. Check what your providers and plugins can see before sharing code. A fresh clone contains no private workspace history or credentials.
+Keep the service on loopback. Workspace data lives in `data/`. Back it up before upgrading. Workspaces from before the rename to Thingmote are not read. Check what your providers and plugins can see before sharing code. A fresh clone contains no private workspace history or credentials.
 
 ## License and authorship
 
