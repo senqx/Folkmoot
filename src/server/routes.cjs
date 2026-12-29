@@ -127,8 +127,8 @@ function createRouter(hub) {
         requireThat(req.headers.origin === 'http://' + host, 'Local panel only')
         const c = await readBody(req, 65536)
         requireThat(
-          (['stop', 'input'].includes(c.op) || c.registry === true) &&
-            ['start', 'repair', 'pause', 'resume', 'stop', 'input', 'recover', 'suspend'].includes(c.op),
+          (['stop', 'input', 'rollback'].includes(c.op) || c.registry === true) &&
+            ['start', 'repair', 'pause', 'resume', 'stop', 'input', 'recover', 'suspend', 'rollback'].includes(c.op),
           'Invalid command'
         )
         return send(await projectRuntime(c))

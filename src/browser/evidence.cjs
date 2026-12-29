@@ -194,7 +194,14 @@ async function challenge(complete, a, context, fixture, active) {
     }
     let claim
     try {
-      if (result?.finish_reason !== 'length') claim = JSON.parse(result.message.content.trim())
+      if (result?.finish_reason !== 'length')
+        claim = JSON.parse(
+          // Models often wrap the JSON reply in a Markdown code fence.
+          result.message.content
+            .trim()
+            .replace(/^`{3}(?:json)?\s*/i, '')
+            .replace(/\s*`{3}$/, '')
+        )
     } catch {
       // An unreadable reply makes no claim.
     }

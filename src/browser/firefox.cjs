@@ -120,7 +120,7 @@ module.exports = async function collectReport(exe, dir, doc, signal, chromeArgs)
     clearTimeout(timeout)
     server.close()
     server.closeAllConnections()
-    if (child?.pid && child.exitCode === null && child.signalCode === null) child.kill()
+    if (child?.pid && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
     await closed
   }
 }

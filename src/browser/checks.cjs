@@ -8,6 +8,10 @@ const { randomUUID, createHash } = require('node:crypto')
 const { execFile } = require('node:child_process')
 const execute = require('node:util').promisify(execFile)
 const hash = s => createHash('sha256').update(s).digest('hex')
+// No network, no navigation and no outside resource. Every test frame runs under this policy,
+// and a released page carries the same one.
+const pagePolicy =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src data:"
 // Injected into each test frame as source text. See src/browser/injected/harness.cjs.
 const harness = require('./injected/harness.cjs')
 // Each scenario starts from a fresh load. For the same action sequence and
@@ -167,35 +171,58 @@ async function run(source, html, signal, options = {}) {
     })
   // A headless browser may exit before all frame messages arrive. Retry only
   // unreported cases once. Never replace an observed failure with a new run.
-  const results = await executeSuite(exe, suite, html, signal, options.viewport)
-  const missing = suite.map((_, i) => i).filter(i => !results[i])
-  if (missing.length) {
+  let results = []
+  try {
+    results = await executeSuite(exe, suite, html, signal, options.viewport)
+    const missing = suite.map((_, i) => i).filter(i => !results[i])
+    if (missing.length) {
+      signal?.throwIfAborted()
+      const retry = await executeSuite(
+        exe,
+        missing.map(i => suite[i]),
+        html,
+        signal,
+        options.viewport,
+        true
+      )
+      missing.forEach((i, n) => {
+        results[i] = retry[n]
+      })
+    }
+  } catch (error) {
+    if (!error.stalled) throw error
+  }
+  if (suite.some((_, i) => !results[i])) {
+    // A page with an endless loop never reports. When the browser still completes a trivial
+    // page, the submitted page is at fault, so the missing cases fail instead of stopping the session.
     signal?.throwIfAborted()
-    const retry = await executeSuite(
-      exe,
-      missing.map(i => suite[i]),
-      html,
-      signal,
-      options.viewport,
-      true
-    )
-    missing.forEach((i, n) => {
-      results[i] = retry[n]
+    let healthy = false
+    try {
+      const [probe] = await executeSuite(exe, probeSuite, probePage, signal, options.viewport, true)
+      healthy = probe?.passed === true
+    } catch {
+      signal?.throwIfAborted()
+    }
+    if (!healthy)
+      throw Object.assign(Error('Incomplete browser evidence after one retry. No product verdict.'), {
+        code: 'BROWSER_UNAVAILABLE'
+      })
+    suite.forEach((_, i) => {
+      results[i] ||= { passed: false, error: stalledPage }
     })
   }
-  if (suite.some((_, i) => !results[i]))
-    throw Object.assign(Error('Incomplete browser evidence after one retry. No product verdict.'), {
-      code: 'BROWSER_UNAVAILABLE'
-    })
   return suite.map(({ name }, i) => ({ name, ...results[i] }))
 }
+const probeSuite = [{ name: 'Browser probe', steps: [['count', 'p', 1]] }]
+const probePage = '<!doctype html><meta charset="utf-8"><title>Probe</title><p>Probe</p>'
+const stalledPage =
+  'Startup · The page did not finish loading or stopped responding. Check for an endless loop or a script that replaces the document.'
 async function executeSuite(exe, suite, html, signal, [width, height] = [1024, 720], retry = false) {
   if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= 4096)) throw Error('Invalid viewport')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thingmote-check-'))
   try {
     const keys = suite.map(() => randomUUID())
-    const csp =
-      '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos;; style-src &apos;unsafe-inline&apos;; img-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;; frame-src data:">'
+    const csp = '<meta http-equiv="Content-Security-Policy" content="' + pagePolicy.replaceAll("'", '&apos;') + '">'
     const injected = harness.toString(),
       offset = injected.split('\n').length - 1
     const frames = suite.map((c, i) => {
@@ -285,7 +312,7 @@ setTimeout(finish, 15000)
         '--dump-dom',
         require('node:url').pathToFileURL(file).href
       ],
-      { windowsHide: true, signal, timeout: 45000, maxBuffer: 8000000 }
+      { windowsHide: true, signal, timeout: 45000, killSignal: 'SIGKILL', maxBuffer: 8000000 }
     )
     const result = JSON.parse(decodeURIComponent(stdout.match(/<pre id="results">([^<]*)<\/pre>/)?.[1] || '[]'))
     return result
@@ -297,7 +324,7 @@ setTimeout(finish, 15000)
         : error.killed
           ? 'Browser check timed out. Check available resources.'
           : 'Browser check could not run. Verify the browser installation and available resources.'
-    throw Object.assign(Error(message), { code: 'BROWSER_UNAVAILABLE' })
+    throw Object.assign(Error(message), { code: 'BROWSER_UNAVAILABLE', stalled: !!error.killed })
   } finally {
     // The browser can hold its profile briefly after it exits. A leftover temporary
     // folder must not replace the result or be reported as a fault in the tests.
@@ -424,4 +451,4 @@ async function verifyTests({ suite, source, run, signal, contracts = [] }) {
   report.eligible = report.issues.length === 0
   return report
 }
-module.exports = { consistent, parse, run, verifyTests, hash, browser }
+module.exports = { consistent, parse, run, verifyTests, hash, browser, pagePolicy }

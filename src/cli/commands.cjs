@@ -84,6 +84,10 @@ const groups = {
   'Recovery and transfer': {
     suspend: ['PROJECT', 'Save an interruption point and release the running session.'],
     recover: ['PROJECT', 'Verify and resume an interruption with the current team.'],
+    rollback: [
+      'PROJECT [EVENT]',
+      'List the saved steps of a stopped project. Add EVENT to make that step the head. Later steps, their files and their checkpoints are discarded. Then use recover.'
+    ],
     export: [
       'PROJECT FILE.thingmote.json [EVENT|latest]',
       'Save private activity, including ballots. Choose a saved event or latest for the last verified step. Existing files are protected.'
@@ -185,6 +189,7 @@ function validate(op, values) {
   if (op === 'publish' && c && !['note', 'skill'].includes(c)) fail()
   if (op === 'plugins' && b && !['off', 'notify', 'chat', 'answer', 'control'].includes(c)) fail()
   if (op === 'import' && b && (b !== '--team' || !c)) fail()
+  if (op === 'rollback' && b && (!/^[1-9]\d*$/.test(b) || !Number.isSafeInteger(+b))) fail()
   if (op === 'export' && c && c !== 'latest' && (!/^[1-9]\d*$/.test(c) || !Number.isSafeInteger(+c))) fail()
   if (
     op === 'smoke' &&

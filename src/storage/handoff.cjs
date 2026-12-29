@@ -12,9 +12,10 @@ const { requireThat: check } = require('../server/web.cjs')
 const sha = text => crypto.createHash('sha256').update(text).digest('hex')
 const format = 'thingmote-activity-1'
 // A promoted challenge is stored as regression-N.json. Its approval event names the
-// file, so an activity file without it cannot be restored.
+// file, so an activity file without it cannot be restored. The task workflow writes
+// tests.json and regression.json, and recovery compares both with the replayed session.
 const safeArtifact =
-  /^(?:v[1-9]\d*\.(?:html|checks\.json)|(?:stage-|regression-|repair-v)[1-9]\d*\.json|acceptance\.json|README\.md)$/
+  /^(?:v[1-9]\d*\.(?:html|checks\.json)|(?:stage-|regression-|repair-v)[1-9]\d*\.json|(?:acceptance|tests|regression)\.json|README\.md)$/
 function bundle(p, r) {
   check(r?.recovery, 'Only current or interrupted sessions have a recovery checkpoint.')
   // Work with a copy from disk. A live team keeps its lock and its pending questions.
@@ -68,10 +69,12 @@ function inspect(bundle) {
         roles[a.role] &&
         Number.isSafeInteger(a.pet) &&
         a.pet >= 1 &&
-        goodText(a.brief, 2500) &&
+        // The limit of a launched team, which is higher than that of a draft.
+        goodText(a.brief, 4000) &&
         [0, 1, 2, 3].includes(a.effort) &&
         r.actors[i]?.id === i + 1 &&
-        r.actors[i].pet === a.pet &&
+        // Journals written before identities existed addressed an agent by its seat.
+        (r.actors[i].pet ?? r.actors[i].id) === a.pet &&
         r.actors[i].brief === a.brief &&
         r.actors[i].role === roles[a.role].name
     ) && r.actors.length === members.length,
@@ -180,6 +183,9 @@ function restoreProject(data, p) {
       mode: 0o600
     })
   }
+  // The approved acceptance tests of the project, so its next session does not draft them again.
+  const tests = r.recovery?.context?.tests
+  if (tests) storage.atomic(storage.safe('projects', String(p.id), 'tests.json'), tests)
   const store = require('../workflow/workspace.cjs').open(p.id)
   for (const event of r.events)
     store.publish({ ...event, fileTitle: event.fileTitle || r.tickets.find(t => t.id === event.ticket)?.title })
@@ -249,4 +255,81 @@ function lastStep(p) {
   }
   throw Error('No verified activity checkpoint is available.')
 }
-module.exports = { bundle, inspect, restoreProject, savedSteps, saveStep, loadStep, lastStep }
+// Make a saved step the head of its project. The journal, files and published workspace
+// return to that step. Later steps, their files and their checkpoints are discarded, or
+// kept in a hidden folder of the project when `keep` is set.
+function rewind(p, event, { note, keep = false } = {}) {
+  const { data } = loadStep(p, event)
+  const r = structuredClone(data.journal)
+  const id = String(p.id)
+  const stage = '.discarded-' + crypto.randomUUID()
+  const moved = []
+  const move = (...parts) => {
+    const from = storage.safe('projects', id, ...parts)
+    if (!fs.existsSync(from)) return
+    if (parts.length > 1) storage.dir('projects', id, stage, ...parts.slice(0, -1))
+    const to = storage.safe('projects', id, stage, ...parts)
+    storage.renameLocal(from, to)
+    moved.push([from, to])
+  }
+  const current = ['artifacts', 'workspace', 'tests.json']
+  storage.dir('projects', id, stage)
+  try {
+    for (const name of current) move(name)
+    for (const f of data.files) {
+      storage.dir('projects', id, 'artifacts', String(f.session))
+      fs.writeFileSync(storage.safe('projects', id, 'artifacts', String(f.session), f.name), f.body, {
+        flag: 'wx',
+        mode: 0o600
+      })
+    }
+    const tests = r.recovery?.context?.tests
+    if (tests) storage.atomic(storage.safe('projects', id, 'tests.json'), tests)
+    const store = require('../workflow/workspace.cjs').open(p.id)
+    for (const e of r.events)
+      store.publish({ ...e, fileTitle: e.fileTitle || r.tickets.find(t => t.id === e.ticket)?.title })
+    for (const row of data.proposals) {
+      const x = JSON.parse(row.body)
+      store.propose(x.actor, x.target, x.description)
+    }
+    r.events.at(-1).text = note || 'Rolled back to step ' + event + '. Resume activity to continue from it.'
+    delete r.chain
+    storage.ledger(p, r)
+    recovery.seal(r)
+    for (const step of savedSteps(p.id)) if (step > event) move('checkpoints', step + '.json.gz')
+    // A finished later session must not be mistaken for the newest state after a restart.
+    for (const key of storage.history(p.id))
+      if (key.startsWith('session-') && Number(key.slice(8)) >= r.sessions.length) move('history', key + '.json.gz')
+    if (keep) move('journal.json')
+    storage.atomic(storage.journal(p.id), r)
+  } catch (error) {
+    for (const name of current) fs.rmSync(storage.safe('projects', id, name), { recursive: true, force: true })
+    for (const [from, to] of moved.reverse()) if (!fs.existsSync(from)) storage.renameLocal(to, from)
+    fs.rmSync(storage.safe('projects', id, stage), { recursive: true, force: true })
+    throw error
+  }
+  if (!keep) fs.rmSync(storage.safe('projects', id, stage), { recursive: true, force: true })
+  return r
+}
+// True when the saved step can be read and belongs to this project.
+function intact(p, event) {
+  try {
+    loadStep(p, event)
+    return true
+  } catch (error) {
+    if (error.code && !['Z_DATA_ERROR', 'Z_BUF_ERROR', 'RECOVERY_MISMATCH'].includes(error.code)) throw error
+    return false
+  }
+}
+module.exports = {
+  bundle,
+  inspect,
+  restoreProject,
+  savedSteps,
+  saveStep,
+  loadStep,
+  lastStep,
+  rewind,
+  intact,
+  safeArtifact
+}

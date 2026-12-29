@@ -130,7 +130,11 @@ async function split({
   invalid = false,
   confirmed = false,
   dissent = no,
-  first = 3
+  first = 3,
+  independent = false,
+  goal = 'Display the widget',
+  evidence = 'The widget is rendered.',
+  submission
 } = {}) {
   const log = []
   const actors = [1, 2, 3, 4, 5].map(id => ({ id, role: id === 5 ? 'Tester' : 'Engineer' }))
@@ -140,14 +144,17 @@ async function split({
     actors,
     question: 'Does the widget meet the specification?',
     maker: actors[0],
-    goal: 'Display the widget',
-    evidence: 'The widget is rendered.',
+    independent,
+    proposal: submission,
+    goal,
+    evidence,
     policy,
     meaning: 'Review the item.',
     check,
     signal: new AbortController().signal,
     call: async (a, system, prompt, schema, signal, stage) => {
-      assert.doesNotMatch(prompt, /A01|voted no|3–2/)
+      // Open rules keep counts such as 3–2 in a reason. Who cast a ballot stays hidden under every rule.
+      assert.doesNotMatch(prompt, voting.policyOf(disputePolicy).open ? /A01|voted no/ : /A01|voted no|3–2/)
       if (voting.policyOf(disputePolicy).reasoned && ['initial', 'final'].includes(stage)) {
         assert.match(system, /one short reason/)
         assert.ok(schema.json_schema.schema.anyOf[0].required.includes('reason'))
@@ -443,7 +450,10 @@ test('Private project control previews, rejects and starts an exact project only
   }
   const mode = { id: 'telegram', enabled: true, inbound: true, directions: true }
   channels.choose(0, { id: 'telegram', operator: 'owner', previous: '', confirm: true })
-  assert.throws(() => channels.set(0, { ...mode, directions: false, control: true }))
+  assert.throws(
+    () => channels.set(0, { ...mode, directions: false, control: true }),
+    /Project control requires a private answer channel/
+  )
   channels.set(0, mode)
   assert.match(await send('hello'), /⚠️ Message not sent/)
   assert.match(await send('/chat'), /💬 Orchestrator/)
@@ -575,10 +585,11 @@ test('Reasoned consensus requires a reason for approval, not proof of an unbuilt
   const read = (x, version = voting.consensusPolicy) =>
     voting.classify(JSON.stringify(x), { E2: 'Add a filter' }, [], false, 'Add a filter', true, version, true)
   const vote = { vote: 'YES', evidence: 'E2' }
-  for (const reason of [undefined, '', 'YES', 'OK', 'agree']) assert.throws(() => read({ ...vote, reason }))
+  for (const reason of [undefined, '', 'YES', 'OK', 'agree'])
+    assert.throws(() => read({ ...vote, reason }), /Explain a specific observation/)
   const reason = 'Filtering helps users find urgent work.'
   assert.equal(read({ ...vote, reason }).reason, reason)
-  assert.throws(() => read({ ...vote, reason, evidence: 'E9' }))
+  assert.throws(() => read({ ...vote, reason, evidence: 'E9' }), /Cite an available evidence ID/)
   const objection = {
     ...vote,
     vote: 'NO',
@@ -611,8 +622,8 @@ test('Reasoned consensus requires a reason for approval, not proof of an unbuilt
   const concern = { ...vote, vote: 'NO', reason: 'The filter may hide unassigned work.' }
   assert.equal(read(concern).reason, concern.reason)
   assert.ok(read(concern, 'consensus-v4').nonblocking)
-  assert.throws(() => read({ ...concern, reason: '' }))
-  assert.throws(() => read({ vote: 'UNCERTAIN', evidence: 'E2' }))
+  assert.throws(() => read({ ...concern, reason: '' }), /Explain a specific observation/)
+  assert.throws(() => read({ vote: 'UNCERTAIN', evidence: 'E2' }), /Explain a specific observation/)
 })
 test('consensus-v4 effective consent preserves original NOs for audit, statistics and replay', async t => {
   const { load } = install(t)
@@ -805,9 +816,9 @@ test('Compact ballots require a real citation and preserve objections, uncertain
   const approval = { vote: 'YES', evidence: 'E2' }
   const approved = ballots => voting.ballotRule('consensus', ballots, 'consensus-v2').ratified
   assert(approved([read(approval)]))
-  assert.throws(() => read({ ...approval, evidence: 'E9' }))
-  assert.throws(() => read({ ...approval, reason: 'Missing board.' }))
-  assert.throws(() => read({ vote: 'NO', evidence: 'E2' }))
+  assert.throws(() => read({ ...approval, evidence: 'E9' }), /Cite an available evidence ID/)
+  assert.throws(() => read({ ...approval, reason: 'Missing board.' }), /Classify support, a question or a suggestion/)
+  assert.throws(() => read({ vote: 'NO', evidence: 'E2' }), /Explain a specific observation/)
   assert(!approved([read({ vote: 'UNCERTAIN', evidence: 'E1', reason: 'Which board size?' })]))
   assert(!read({ vote: 'NO', evidence: 'E2', reason: 'Missing board.', correction: 'Add the board.' }).yes)
   const objection = read({ ...no, required: 'x'.repeat(139) })
@@ -942,6 +953,85 @@ test('Symmetric routing keeps both clear majorities and combines only split revi
   const failed = await split({ ...setup, first: 3, check: { kind: 'browser', passed: false, text: 'Failed.' } })
   assert.equal(failed.result.accepted, false)
   assert.ok(!failed.log.some(e => e.type === 'Discussion' || e.type === 'Disputed'))
+})
+
+test('Open results show everything except who cast a ballot, and v8 sessions replay unchanged', async t => {
+  const { load } = install(t)
+  const text = 'A03 and reviewer 2 saw 0:59 after a 3-2 vote. I voted no.'
+  assert.equal(voting.anonymous(text, 'consensus-v9'), '[role] and [role] saw 0:59 after a 3-2 vote. .')
+  assert.equal(voting.anonymous('A2 fails at 0:59', 'consensus-v9'), 'A2 fails at 0:59', 'Scenario ids stay')
+  assert.equal(voting.anonymous(text, 'consensus-v8'), voting.anonymous(text))
+  assert.doesNotMatch(voting.anonymous(text, 'consensus-v8'), /0:59|3-2/)
+  assert.equal(voting.consensusPolicy, 'consensus-v9')
+
+  const uncertain = { vote: 'UNCERTAIN', evidence: 'E1', reason: 'The widget size is unspecified.' }
+  const goal = 'Display the widget. ' + 'Every corner stays visible. '.repeat(80)
+  const evidence = '<p>' + 'widget '.repeat(900) + '</p>'
+  const run = disputePolicy =>
+    split({
+      policy: 'consensus',
+      disputePolicy,
+      first: 3,
+      dissent: uncertain,
+      independent: true,
+      goal,
+      evidence,
+      submission: { summary: 'Version 1', context: goal, files: [], fullSource: true }
+    })
+  const open = await run('consensus-v9')
+  const [vote, second] = open.log.filter(e => e.type === 'Voting')
+  // The whole goal and the whole source reach the voters of both rounds.
+  assert.equal(vote.cards.E1, goal)
+  assert.equal(second.cards.E1, goal)
+  assert.ok(second.cards.E2.includes(evidence), 'Resolution voters read the complete source')
+  // The author votes on neither round.
+  assert.deepEqual([vote.expected, second.expected], [4, 4])
+  assert.ok(!open.log.some(e => e.decision === second.id && e.actor === 1))
+  const disputed = open.log.find(e => e.type === 'Disputed')
+  assert.deepEqual(disputed.opposing, [])
+  assert.deepEqual(disputed.abstaining, ['E1 The widget size is unspecified.'])
+  const blocker = open.log.find(e => e.type === 'Team blocker')
+  assert.match(blocker.text, /Final ballot: 2 yes · 0 no · 2 abstained\nArguments for/)
+  assert.match(blocker.text, /\nAbstentions\nE1 The widget size is unspecified\./)
+  assert.deepEqual(open.result.count, { yes: 2, no: 0, abstained: 2 })
+  assert.equal(open.result.accepted, true)
+  const file = load('storage').journal(1)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const audit = (log, disputePolicy) => {
+    const time = new Date().toISOString()
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        project: 1,
+        actors: [1, 2, 3, 4, 5].map(id => ({ id })),
+        sessions: [
+          {
+            id: 1,
+            start: time,
+            votingProtocol: voting.protocol,
+            votingPolicy: 'consensus',
+            reviewPolicy: 'independent-v1',
+            disputePolicy
+          }
+        ],
+        events: log.map(e => ({ ...e, time, session: 1 }))
+      })
+    )
+    return load('audit').audit(1).sessions[0].decisions
+  }
+  assert.equal(audit(open.log, 'consensus-v9').length, 2)
+  // The same journal fails under the earlier rule, which counted an abstention as an objection.
+  assert.throws(() => audit(open.log, 'consensus-v8'), /The widget size is unspecified/)
+
+  const saved = await run('consensus-v8')
+  const [first, resolution] = saved.log.filter(e => e.type === 'Voting')
+  assert.notEqual(first.cards.E1, goal, 'v8 shortened the goal')
+  assert.deepEqual([first.expected, resolution.expected], [4, 5], 'v8 let the author vote on the resolution')
+  const earlier = saved.log.find(e => e.type === 'Disputed')
+  assert.deepEqual(earlier.opposing, ['E1 The widget size is unspecified.'])
+  assert.ok(!('abstaining' in earlier))
+  assert.doesNotMatch(saved.log.find(e => e.type === 'Team blocker').text, /Final ballot|Abstentions/)
+  assert.equal(audit(saved.log, 'consensus-v8').length, 2)
 })
 
 test('Historical v6 consensus discusses every NO, needs 80% explicit YES and escalates the rest', async t => {
