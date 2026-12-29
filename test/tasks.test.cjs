@@ -353,7 +353,14 @@ test(
             probe: 'trace the first move'
           })
         ],
-        ['Write one complete standalone HTML page', () => (builds++ ? page : page.replace(slide, cascade))],
+        // The first draft calls the network and is returned before it becomes a version.
+        [
+          'Write one complete standalone HTML page',
+          () =>
+            [page.replace('<script>', '<script>fetch("https://example.org/score");'), page.replace(slide, cascade)][
+              builds++
+            ] || page
+        ],
         ['Write acceptance scenarios from the brief', () => ({ scenarios: hidden })],
         ['Find behavior the tests miss', () => ({ scenarios: [exploratory] })],
         ['Predict a result from the brief', () => ({ value: 6, reason: 'Two plus two adds four points to two.' })],
@@ -412,6 +419,22 @@ test(
     const events = done.events.filter(e => e.session === 1)
     assert.equal(done.status, 'Ready for inspection', JSON.stringify(events.at(-1)))
     assert.equal(done.sessions[0].workflowPolicy, 'tasks-v1')
+    // A page that reaches for the network never becomes a version, and every version blocks the network.
+    assert.equal(done.sessions[0].networkPolicy, 'offline-v1')
+    assert.ok(page.includes('<script>') && builds >= 3)
+    assert.match(
+      events.find(e => e.type === 'Draft retry' && e.workType === 'Implementation').text,
+      /A1 · The page uses fetch, which needs the network\. It must work offline and send nothing\./
+    )
+    for (const e of events.filter(e => e.type === 'Submitted')) {
+      const released = fs.readFileSync(load('storage').artifact(1, 1, e.version), 'utf8')
+      assert.match(
+        released,
+        /^<!doctype html>\s*<html[^>]*>\s*(?:<head[^>]*>)?<meta http-equiv="Content-Security-Policy" content="default-src 'none'; /i
+      )
+      assert.equal(released.split('Content-Security-Policy').length, 2, 'The policy is written once')
+      assert.doesNotMatch(released, /example\.org/)
+    }
     // The cross-check came from another model family than the orchestrator and led to one recheck.
     assert.equal(events.find(e => e.type === 'Investigating' && e.stage === 'Acceptance tests').actor, 3)
     assert.equal(events.filter(e => e.type === 'Preparing' && e.stage === 'Acceptance tests').length, 2)
@@ -500,8 +523,9 @@ test(
     const repairs = calls.filter(
       ([, marker, prompt]) => marker?.startsWith('Write one complete') && prompt.includes(report)
     )
-    assert.equal(repairs.length, 2)
-    const fix = repairs[1]
+    // One returned draft that used the network, the regression and the fix.
+    assert.equal(repairs.length, 3)
+    const fix = repairs[2]
     assert.match(fix[2], /v1 rejected/)
     assert.match(fix[2], /Current version v2 of session 2:\n<!doctype html>/)
     assert.match(fix[2], /Reported problem: Merging two tiles must add their sum to the score\./)
@@ -787,4 +811,111 @@ test('A page that never finishes fails its tests instead of stopping the session
   const [row] = await checks.run(JSON.stringify(suite), html)
   assert.equal(row.passed, false)
   assert.match(row.error, /did not finish loading or stopped responding/)
+})
+
+const draftTeam = t => {
+  const { load } = installation(t)
+  const hub = load('hub').createHub({ host: '127.0.0.1', pages: {} })
+  t.after(() => {
+    for (const engine of hub.engines.values()) engine.close()
+  })
+  const state = { team: hub.teamCommand({ action: 'create', name: 'Alpha' }) }
+  const apply = (action, data) =>
+    (state.team = hub.teamCommand({ action, id: state.team.id, version: state.team.version, ...data }))
+  return { load, hub, state, apply }
+}
+test('Team setup keeps its channel, follows a changed goal and writes briefs from real answers', t => {
+  const { state, apply } = draftTeam(t)
+  apply('brief', { purpose: 'Build browser games', managerBrief: 'Keep work moving.' })
+  // One answer of the interview must not take the channel away and block the rest of setup.
+  apply('answer', { key: 'kind', value: 'Software' })
+  assert.equal(state.team.channel, 'chat')
+  apply('suggest')
+  assert.ok(state.team.members.length >= 3)
+  for (const a of state.team.members) {
+    assert.doesNotMatch(a.brief, /undefined/)
+    assert.match(a.brief, /\nGoal: Build browser games$/)
+  }
+  // A new goal replaces the one the interview recorded.
+  const goal = 'Write a research report. ' + 'Compare the tides of two coasts. '.repeat(35)
+  apply('brief', { purpose: goal.trim() })
+  assert.equal(state.team.interview.rows[0].value, goal.trim())
+  assert.equal(state.team.interview.kind, 'Research')
+  // The longest answers still give a brief that an agent edit accepts.
+  apply('answer', { key: 'first', value: 'A first chapter. '.repeat(35).trim() })
+  apply('answer', { key: 'focus', value: 'Accuracy and sources. '.repeat(22).trim() })
+  apply('suggest')
+  const [first] = state.team.members
+  assert.ok(goal.trim().length > 1100 && first.brief.length <= 2500, String(first.brief.length))
+  assert.match(first.brief, /\nFirst result: A first chapter\..*\nPriority: Accuracy and sources\./s)
+  apply('agent', { index: 0, role: first.role, brief: first.brief, effort: 0 })
+})
+test('A changed roster keeps identities apart, seats without gaps and a skill on its renamed role', t => {
+  const { load, hub, apply } = draftTeam(t)
+  apply('brief', { purpose: 'Build browser games', managerBrief: 'Keep work moving.' })
+  apply('manual')
+  const names = ['Engineer', 'Tester', 'Reviewer', 'Designer']
+  for (const name of names) apply('role', { index: -1, name, color: '#123456' })
+  const roles = ['Engineer', 'Engineer', 'Tester', 'Reviewer', 'Designer']
+  apply('add', { count: roles.length, role: 0 })
+  for (const [index, role] of roles.entries())
+    apply('agent', { index, role: names.indexOf(role), brief: role, effort: index % 4 })
+  apply('launch')
+  const library = data => hub.teamCommand({ action: 'library', id: 0, ...data })
+  let view = library({ op: 'save', kind: 'skill', name: 'agent.md', text: '# For one agent', revision: 0 })
+  view = library({ op: 'save', kind: 'skill', name: 'role.md', text: '# For testers', revision: view.revision })
+  const assign = (name, targets) =>
+    (view = library({
+      op: 'assign',
+      name,
+      targets: { agents: [], groups: [], roles: [], ...targets },
+      policy: view.policy,
+      meshVersion: view.meshVersion,
+      revision: view.revision
+    }))
+  assign('agent.md', { agents: [2] })
+  assign('role.md', { roles: ['Tester'] })
+  const skills = seat =>
+    JSON.parse(
+      fs.readFileSync(load('storage').safe('library', 'team-0', 'agents', 'A0' + seat, 'skills.json'), 'utf8')
+    ).map(x => x.name)
+  assert.deepEqual([skills(2), skills(3)], [['agent.md'], ['role.md']])
+
+  const engine = hub.engines.get(0)
+  assert.deepEqual(
+    engine.people().map(a => [a.id, a.pet]),
+    [1, 2, 3, 4, 5].map(n => [n, n])
+  )
+  assert.deepEqual(engine.profile(), { repairRole: 0, efforts: [0, 1, 2, 3, 0] })
+  // Seat 2 leaves, a new agent joins and Tester becomes QA.
+  const { s, revision, floor, role, limit, repair } = structuredClone(engine.state())
+  s.agents = s.agents.filter(a => a.id !== 2)
+  const added = { ...structuredClone(s.agents[0]), id: s.next++ }
+  delete added.pet
+  s.agents.push(added)
+  s.roles[s.roles.indexOf('Tester')] = 'QA'
+  engine.command({ action: 'settings', revision, s, floor, role, limit, repair })
+  // Seats count from one again. The new agent gets an identity no one had before.
+  assert.deepEqual(
+    engine.people().map(a => [a.id, a.pet, a.role]),
+    [
+      [1, 1, 'Engineer'],
+      [2, 3, 'QA'],
+      [3, 4, 'Reviewer'],
+      [4, 5, 'Designer'],
+      [5, 6, 'Engineer']
+    ]
+  )
+  // The library files follow at once: the role skill stays with its role, and the skill
+  // of the agent that left reaches neither its old seat nor the new agent.
+  assert.deepEqual([1, 2, 3, 4, 5].map(skills), [[], ['role.md'], [], [], []])
+  // A copied identity is never accepted twice.
+  const again = structuredClone(engine.state())
+  again.s.agents.push({ ...structuredClone(again.s.agents[1]), id: again.s.next++ })
+  engine.command({ action: 'settings', ...again })
+  assert.deepEqual(
+    engine.people().map(a => a.pet),
+    [1, 3, 4, 5, 6, 7]
+  )
+  assert.deepEqual(skills(6), ['role.md'])
 })

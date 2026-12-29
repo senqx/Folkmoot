@@ -118,7 +118,7 @@ Every reply is checked before it is used. JSON may be wrapped in a Markdown fenc
 | --- | --- |
 | Orchestrator, acceptance draft | `{"contract":{…},"scenarios":[…]}` The orchestrator is asked for 6 to 16 scenarios, and up to 24 are accepted once example rows are expanded. Three attempts. |
 | Acceptance check | `{"values":[…]}`, one predicted value for every expectation. The scenarios show each expected value as a numbered blank, `?1`, `?2` and so on, and the values follow that order. |
-| Developer | One complete HTML document with inline CSS and JavaScript and no external resources. Nothing before or after it. Two attempts per build. |
+| Developer | One complete HTML document with inline CSS and JavaScript and no external resources. Nothing before or after it. Two attempts per build. In new sessions a page that loads a file from the network or uses `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon` or a dynamic `import` is returned to its developer, and every accepted version carries a content security policy that blocks the network. |
 | Tester, hidden scenarios | `{"scenarios":[…]}` with 1 to 4 scenarios, each with exactly one expectation. |
 | Reviewer, exploratory scenario | `{"scenarios":[…]}` with exactly one scenario and one expectation. |
 | Triage agent | `{"value":VALUE,"reason":"one sentence"}`, the value that replaces `?` in the scenario. |

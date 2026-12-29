@@ -149,8 +149,9 @@ function answer(t, c) {
   if (q.key === 'goal' && q.value !== value) delete t.answers.kind
   t.answers[q.key] = value
   if (q.key === 'goal') t.purpose = value
-  // A team is reached through built-in chat once every question has an answer.
-  t.channel = conversation(t).rows.some(x => !x.value) ? '' : 'chat'
+  // A team is reached through built-in chat once every question has an answer. A team that
+  // already has its channel keeps it, so one changed answer does not block the rest of setup.
+  if (!conversation(t).rows.some(x => !x.value)) t.channel = 'chat'
 }
 const goodText = (x, n) => typeof x === 'string' && x.trim().length > 0 && x.length <= n
 const roleKey = x =>

@@ -105,6 +105,39 @@ function documentProblem(html) {
   if (/<script[^>]+src\s*=|<iframe\b|<object\b/i.test(html)) return 'External script or embedded document.'
   return ''
 }
+// A released page works offline and sends nothing. The policy in the page blocks the network
+// in every browser. This check names the cause, so the developer can repair it.
+function networkProblem(html) {
+  const resource = html.match(
+    /<(?:link|img|audio|video|source|track|embed|input)\b[^>]*?\b(?:src|href|srcset|poster)\s*=\s*["']?\s*((?:https?:|wss?:|ftp:)?\/\/[^\s"'>]+)/i
+  )
+  const css = html.match(/(?:url\(\s*["']?|@import\s+["']?)\s*((?:https?:)?\/\/[^\s"')]+)/i)
+  if (resource || css)
+    return (
+      'The page loads ' +
+      (resource || css)[1].slice(0, 80) +
+      ' from the network. Put every style, script, image and font in the document itself.'
+    )
+  const call = html.match(
+    /(?<![\w$.])fetch\s*\(|\b(?:window|self|globalThis)\.fetch\b|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b|\bimportScripts\b|(?<![\w$.])import\s*\(/
+  )
+  if (call)
+    return (
+      'The page uses ' +
+      call[0].replace(/\s*\($/, '') +
+      ', which needs the network. It must work offline and send nothing.'
+    )
+  return ''
+}
+// The same policy the test browser applies, written into the page so that it also holds
+// when the user opens the released file.
+const policyTag = '<meta http-equiv="Content-Security-Policy" content="' + checks.pagePolicy + '">'
+function offline(html) {
+  const page = html.replaceAll(policyTag, '')
+  const head = page.match(/<head\b[^>]*>/i) || page.match(/<html\b[^>]*>/i)
+  const at = head.index + head[0].length
+  return page.slice(0, at) + policyTag + page.slice(at)
+}
 // gpt-6.3-astra and gpt-6.2-sol share the family gpt. claude-sonnet-5 belongs to claude.
 const family = model => (model.toLowerCase().match(/[a-z]+/) || [''])[0]
 const label = agent => (agent.id ? 'A' + agent.id : 'Orchestrator')
@@ -153,6 +186,9 @@ async function tasks({
   // From plain-words-v1 a bare yes or no answers a question that offers that choice, and a
   // disputed value that was too long to read back is no longer shown as null.
   const plainWords = session.directionPolicy === 'plain-words-v1'
+  // From offline-v1 a page that reaches for the network is returned to its developer, and
+  // every accepted page carries a policy that blocks the network.
+  const offlinePages = session.networkPolicy === 'offline-v1'
   const said = (words, text) => plainWords && RegExp('^(?:' + words + ')[\\s.!,]*$', 'i').test(text)
   const agreed = text => said('yes|yep|yeah|ok|okay|sure|approved?|lgtm|looks good', text)
   const onward = text => said('go ahead|proceed|continue|keep going|go on', text)
@@ -676,8 +712,10 @@ async function tasks({
         mode: 'implementation'
       })
       const html = submittedDocument(raw)
-      const problem = truncated ? 'The document was cut off.' : documentProblem(html)
-      if (!problem) return html
+      const problem = truncated
+        ? 'The document was cut off.'
+        : documentProblem(html) || (offlinePages ? networkProblem(html) : '')
+      if (!problem) return offlinePages ? offline(html) : html
       note = '\n\nYour previous reply was not usable: ' + problem + ' Return one complete HTML document only.'
       event('Draft retry', 'A' + developer.id + ' · ' + problem, { actor: developer.id, workType: 'Implementation' })
     }

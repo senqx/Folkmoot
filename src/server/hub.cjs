@@ -73,7 +73,7 @@ function createHub({ host, instance, pages }) {
     )
   }
   // A team engine reads hub state through this narrow view.
-  const engineContext = { host, pages, shelf, shared, projects: () => projects }
+  const engineContext = { host, pages, shelf, shared, storeTeams: () => storeTeams(), projects: () => projects }
   // One unreadable team must not keep every other team offline. It shows as Off.
   for (let t of teams)
     if (t.status === 'live')
@@ -336,6 +336,11 @@ function createHub({ host, instance, pages }) {
         t.managerBrief = c.managerBrief.trim()
       }
       if (t.purpose !== c.purpose.trim()) delete t.suggested
+      // The interview answers follow the goal, so a later suggestion is not planned for the old one.
+      if (t.answers && t.answers.goal !== c.purpose.trim()) {
+        t.answers.goal = c.purpose.trim()
+        delete t.answers.kind
+      }
       t.purpose = c.purpose.trim()
       t.channel = 'chat'
     } else {
@@ -349,8 +354,16 @@ function createHub({ host, instance, pages }) {
         t.members = []
         t.repairRole = 0
         t.manual = false
-        let context = t.answers
-          ? '\nGoal: ' + t.purpose + '\nFirst result: ' + t.answers.first + '\nPriority: ' + t.answers.focus
+        // Only what the user actually answered. A brief stays within the limit an agent edit accepts.
+        const context = t.answers
+          ? [
+              ['Goal', t.purpose],
+              ['First result', t.answers.first],
+              ['Priority', t.answers.focus]
+            ]
+              .filter(([, value]) => value)
+              .map(([label, value]) => '\n' + label + ': ' + value)
+              .join('')
           : ''
         t.roles.forEach((r, role) => {
           for (let i = 0; i < r.count; i++)
@@ -359,8 +372,13 @@ function createHub({ host, instance, pages }) {
               role,
               effort: 0,
               ready: false,
-              brief:
-                'Your responsibility is to ' + r.work + '. ' + methods[t.members.length % methods.length][1] + context
+              brief: (
+                'Your responsibility is to ' +
+                r.work +
+                '. ' +
+                methods[t.members.length % methods.length][1] +
+                context
+              ).slice(0, 2500)
             })
         })
       } else if (c.action === 'manual') {
@@ -896,7 +914,7 @@ function createHub({ host, instance, pages }) {
       requireThat(c.head == null || c.head === current.events?.length, 'The project changed. Check its latest step.')
       const saved = handoff.loadStep(p, c.event).data.journal
       requireThat(
-        saved.team === p.team && JSON.stringify(team.people()) === JSON.stringify(saved.actors),
+        saved.team === p.team && recovery.sameRoster(team.people(), saved.actors),
         'The roster changed after this step. It can no longer continue from there.'
       )
       const r = handoff.rewind(p, c.event)
@@ -987,7 +1005,7 @@ function createHub({ host, instance, pages }) {
       throw Error('Recover the interrupted activity, or stop it to discard it, before starting another session.')
     }
     requireThat(
-      r.team === p.team && JSON.stringify(actors) === JSON.stringify(r.actors),
+      r.team === p.team && recovery.sameRoster(actors, r.actors),
       'Roster changed. Start a new project for this roster.'
     )
     requireThat(actors.length >= 3, 'At least three agents are required.')
@@ -1005,6 +1023,7 @@ function createHub({ host, instance, pages }) {
       repairPolicy: 'investigate-v1',
       acceptancePolicy: 'all-values-v1',
       directionPolicy: 'plain-words-v1',
+      networkPolicy: 'offline-v1',
       reviewPolicy: 'independent-v1',
       votingProtocol: voting.protocol,
       votingPolicy: 'consensus',
@@ -1193,6 +1212,11 @@ function createHub({ host, instance, pages }) {
     if (!restoring) {
       const meta = teams.find(t => t.id === p.team)
       const roles = team.roleNames().map((name, i) => ({ name, color: team.roleColors?.()[i] || '#4485ed' }))
+      // The launched team is the source. The draft it was created from can be out of date.
+      const current = team.profile?.() || {
+        repairRole: meta.repairRole || 0,
+        efforts: (meta.members || []).map(a => a.effort || 0)
+      }
       const profile = {
         objective: [p.name, p.brief, p.criteria],
         teamName: meta.name,
@@ -1202,10 +1226,10 @@ function createHub({ host, instance, pages }) {
           role: roles.findIndex(x => x.name === a.role),
           pet: a.pet ?? a.id,
           brief: a.brief,
-          effort: meta.members?.[i]?.effort || 0,
+          effort: current.efforts[i] ?? 0,
           ready: true
         })),
-        repairRole: meta.repairRole || 0,
+        repairRole: current.repairRole,
         model: meta.model || 'Local model'
       }
       // Notes written when an agent's model changed. Each reaches only that agent's work prompts.

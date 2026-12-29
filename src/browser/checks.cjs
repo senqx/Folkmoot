@@ -8,6 +8,10 @@ const { randomUUID, createHash } = require('node:crypto')
 const { execFile } = require('node:child_process')
 const execute = require('node:util').promisify(execFile)
 const hash = s => createHash('sha256').update(s).digest('hex')
+// No network, no navigation and no outside resource. Every test frame runs under this policy,
+// and a released page carries the same one.
+const pagePolicy =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src data:"
 // Injected into each test frame as source text. See src/browser/injected/harness.cjs.
 const harness = require('./injected/harness.cjs')
 // Each scenario starts from a fresh load. For the same action sequence and
@@ -218,8 +222,7 @@ async function executeSuite(exe, suite, html, signal, [width, height] = [1024, 7
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thingmote-check-'))
   try {
     const keys = suite.map(() => randomUUID())
-    const csp =
-      '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos;; style-src &apos;unsafe-inline&apos;; img-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;; frame-src data:">'
+    const csp = '<meta http-equiv="Content-Security-Policy" content="' + pagePolicy.replaceAll("'", '&apos;') + '">'
     const injected = harness.toString(),
       offset = injected.split('\n').length - 1
     const frames = suite.map((c, i) => {
@@ -448,4 +451,4 @@ async function verifyTests({ suite, source, run, signal, contracts = [] }) {
   report.eligible = report.issues.length === 0
   return report
 }
-module.exports = { consistent, parse, run, verifyTests, hash, browser }
+module.exports = { consistent, parse, run, verifyTests, hash, browser, pagePolicy }

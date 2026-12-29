@@ -69,10 +69,12 @@ function inspect(bundle) {
         roles[a.role] &&
         Number.isSafeInteger(a.pet) &&
         a.pet >= 1 &&
-        goodText(a.brief, 2500) &&
+        // The limit of a launched team, which is higher than that of a draft.
+        goodText(a.brief, 4000) &&
         [0, 1, 2, 3].includes(a.effort) &&
         r.actors[i]?.id === i + 1 &&
-        r.actors[i].pet === a.pet &&
+        // Journals written before identities existed addressed an agent by its seat.
+        (r.actors[i].pet ?? r.actors[i].id) === a.pet &&
         r.actors[i].brief === a.brief &&
         r.actors[i].role === roles[a.role].name
     ) && r.actors.length === members.length,

@@ -31,7 +31,7 @@ const {
 const { validatePlan, buildTeam, workerFile } = require('./optimizer.cjs')
 const { goodText, freeRole, minSize } = require('./setup.cjs')
 function createEngine(file, meta, latestRun, hub) {
-  const { host, shelf, shared } = hub,
+  const { host, shelf, shared, storeTeams } = hub,
     { panel, sizing, lab, conversationPanel } = hub.pages
   const initial = () => ({
     s: initialize(make()),
@@ -48,6 +48,29 @@ function createEngine(file, meta, latestRun, hub) {
   let db = storage.readJson(file) ?? initial()
   diversify(db.s)
   db.mesh ??= newMesh()
+  // Each agent keeps one identity for life. Seats are renumbered when the roster changes, so
+  // skills and handoff notes follow the identity and never the seat. An identity is not reused.
+  function identify(state, agents, legacy = false) {
+    const used = new Set()
+    for (const a of agents) {
+      const known = Number.isSafeInteger(a.pet) && a.pet >= 1 && a.pet <= state.lastPet && !used.has(a.pet)
+      // Teams saved before identities existed addressed an agent by its seat.
+      if (!known) a.pet = legacy && a.pet == null && !used.has(a.id) && a.id <= state.lastPet ? a.id : ++state.lastPet
+      used.add(a.pet)
+    }
+    return agents
+  }
+  const rosters = [db.s.agents, db.previousPolicy?.s.agents || []]
+  db.lastPet = Math.max(db.lastPet || 0, ...rosters.flatMap(list => list.map(a => a.pet || a.id)))
+  for (const list of rosters) identify(db, list, true)
+  // The library folder lists the skills of each agent. Keep it in step with the roster.
+  function republish() {
+    try {
+      storage.publish({ ...shelf(meta), groups: db.mesh.groups })
+    } catch (error) {
+      console.error('Library files of team %d were not updated. %s', meta.id, error.message)
+    }
+  }
   function recordMap(before, c) {
     const group = id => before.groups.find(x => x.id === id)?.name || 'Independent'
     const current = db.mesh.groups.find(x => x.id === c.group)
@@ -588,6 +611,8 @@ function createEngine(file, meta, latestRun, hub) {
         'Cannot restore now.'
       )
       const next = { ...db, ...db.previousPolicy, previousPolicy: null, revision: db.revision + 1 }
+      // Groups made since the plan was applied keep their ids for themselves.
+      next.mesh = { ...next.mesh, next: Math.max(next.mesh.next, db.mesh.next) }
       model = assess(next)
       db = next
       post('Operator', 'Engine', 'Restored previous team.')
@@ -611,7 +636,10 @@ function createEngine(file, meta, latestRun, hub) {
         verified.gate.worst.floor + 1e-14 >= o.config.goal / 100,
         'This plan misses your selected reliability target.'
       )
-      next.mesh = newMesh()
+      // A new roster is a new set of agents. None inherits the identity or the group id of an
+      // earlier one, so skills and handoff notes written for those never reach them.
+      identify(next, t.agents)
+      next.mesh = { ...newMesh(), next: db.mesh.next }
       next.previousPolicy = {
         mesh: db.mesh,
         s: db.s,
@@ -626,6 +654,7 @@ function createEngine(file, meta, latestRun, hub) {
       post('Operator', 'Engine', 'Applied minimum-cost swarm · ' + b.n + ' voters, ' + b.k + ' repairs.')
     }
     save()
+    if (['applyPlan', 'undoPlan'].includes(c.action)) republish()
   }
 
   function measured(action, c) {
@@ -754,12 +783,38 @@ function createEngine(file, meta, latestRun, hub) {
         repair: c.repair,
         previousPolicy: null
       }
-      let updated = assess(next)
+      identify(next, next.s.agents)
       next.mesh = trimMesh(structuredClone(db.mesh), next.s.agents)
+      // Sessions, saved activity and model bindings address an agent by its seat, counted
+      // from one without gaps. A changed roster is therefore seated again. The identity stays.
+      if (next.s.agents.map(a => a.id).join() !== db.s.agents.map(a => a.id).join()) {
+        const seat = new Map(next.s.agents.map((a, i) => [a.id, i + 1]))
+        for (const g of next.mesh.groups) {
+          g.members = g.members.map(id => seat.get(id))
+          g.lead = g.lead == null ? null : seat.get(g.lead)
+        }
+        next.mesh.direct = next.mesh.direct.map(pair => pair.map(id => seat.get(id)))
+        for (const a of next.s.agents) a.id = seat.get(a.id)
+        next.s.next = next.s.agents.length + 1
+      }
+      let updated = assess(next)
       next.revision++
+      // A skill assigned to a role follows the role when it is renamed.
+      const renamed = new Map()
+      db.s.roles.forEach((name, i) => {
+        const now = next.s.roles[i]
+        if (now && now !== name && !next.s.roles.includes(name)) renamed.set(name, now)
+      })
+      if (renamed.size) {
+        for (const doc of meta.library?.docs || [])
+          if (doc.targets) doc.targets.roles = doc.targets.roles.map(name => renamed.get(name) || name)
+        storeTeams()
+      }
       db = next
       model = updated
       post('Operator', 'Engine', 'Saved policy ' + db.revision)
+      save()
+      return republish()
     } else if (c.action === 'submit' || c.action === 'proposeTask') {
       proposeTask(c)
     } else if (c.action === 'withdrawVote' || c.action === 'continueTask') {
@@ -933,6 +988,8 @@ function createEngine(file, meta, latestRun, hub) {
       votingPaused = value
     },
     handle,
+    command,
+    state,
     summary,
     contact,
     close,
@@ -940,6 +997,11 @@ function createEngine(file, meta, latestRun, hub) {
     channels,
     measured,
     projectWork: id => db.jobs.some(j => j.projectId === id && !j.done),
+    // The repair role and each agent's effort as the team runs now, for saved activity.
+    profile: () => ({
+      repairRole: db.role,
+      efforts: db.s.agents.map(a => ([0, 1, 2, 3].includes(a.effort) ? a.effort : 0))
+    }),
     roleColors: () => db.s.colors,
     roleNames: () => db.s.roles,
     mapLog: () => db.mapLog,
