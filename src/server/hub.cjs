@@ -1024,7 +1024,7 @@ function createHub({ host, instance, pages }) {
       acceptancePolicy: 'all-values-v1',
       directionPolicy: 'plain-words-v1',
       networkPolicy: 'offline-v1',
-      reviewPolicy: 'independent-v1',
+      reviewPolicy: 'panel-v1',
       votingProtocol: voting.protocol,
       votingPolicy: 'consensus',
       disputePolicy: voting.consensusPolicy,

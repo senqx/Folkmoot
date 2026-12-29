@@ -176,7 +176,7 @@ node thingmote.cjs models
 THINGMOTE_MODEL_SLOTS=2 node thingmote.cjs serve
 ```
 
-Use Models to override individual roles. Each request launches a fresh CLI process and sends the transcript to that provider. Every request runs in the same empty folder, because the CLI names its folder near the start of each request. That lets Claude through Codex read the CLI's instructions from its prompt cache, about 10,000 tokens per request. GPT through Codex reuses no cache between requests. The model list reflects configuration. Test actual access before starting a team. Output budgets and schemas are prompt instructions. A full project can make hundreds of calls even at low reasoning effort.
+Use Models to override individual roles. Each request launches a fresh CLI process and sends the transcript to that provider. Every request runs in the same empty folder, because the CLI names its folder near the start of each request. That lets Claude through Codex read the CLI's instructions from its prompt cache, about 10,000 tokens per request. The bridge also replaces the Codex CLI's built-in coding-agent instructions with one line, because Thingmote's own system message carries the instructions that matter. That saves about 5,000 input tokens per request. GPT through Codex reuses no cache between requests. The model list reflects configuration. Test actual access before starting a team. Output budgets and schemas are prompt instructions. A full project can make hundreds of calls even at low reasoning effort.
 
 ## Provider and adapter contract
 
