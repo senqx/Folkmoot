@@ -356,6 +356,18 @@ const commands = {
     const service = connect()
     return out(await service('/history/' + Number(a) + (b ? '/' + b : '')))
   },
+  async rollback({ a, b }) {
+    const service = connect()
+    const r = await service('/journal/' + Number(a))
+    if (!b)
+      return out(
+        (r.savedSteps ?? [])
+          .map(id => r.events.find(e => e.id === id))
+          .filter(Boolean)
+          .map(e => ({ event: e.id, session: e.session, type: e.type, time: e.time }))
+      )
+    return out(await service('/local', { op: 'rollback', project: Number(a), event: Number(b), head: r.events.length }))
+  },
   async answer({ a, b, c }) {
     const service = connect()
     return out(await service('/local', { op: 'input', project: +a, request: +b, text: c }))

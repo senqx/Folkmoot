@@ -121,6 +121,8 @@ function selfNote(text, team) {
 }
 // Every channel uses the same labels, commands and replies. Each message Thingmote delivers starts with
 // the marker, so it stands apart from the operator's own messages. A label names its purpose.
+// A message the provider keeps refusing is dropped after this long, so later ones can pass.
+const undeliveredLimit = 60000
 const marker = '🤖 Thingmote · '
 const labels = {
   update: '🔔 Update · ',
@@ -797,18 +799,20 @@ function create({
             )
           if (!alive()) return
           if (s.outbox[0] === message) s.outbox.shift()
-          s.sendFailures = 0
+          delete s.sendFailedAt
+          delete s.sendFailures
           s.status = 'Delivered'
           save()
         } catch {
           if (!alive()) return
           // One message the provider keeps rejecting must not block later messages
-          // or the inbox. Keep retrying through a short outage, then drop it.
+          // or the inbox. Keep retrying through an outage of up to one minute, then drop it.
           undelivered = true
-          s.sendFailures = (s.sendFailures || 0) + 1
-          if (s.sendFailures >= 20 && s.outbox[0] === message) {
+          delete s.sendFailures
+          s.sendFailedAt ??= Date.now()
+          if (Date.now() - s.sendFailedAt >= undeliveredLimit && s.outbox[0] === message) {
             s.outbox.shift()
-            s.sendFailures = 0
+            delete s.sendFailedAt
           }
           s.status = 'Delivery or inbox error'
           save()

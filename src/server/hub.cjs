@@ -884,6 +884,25 @@ function createHub({ host, instance, pages }) {
       requireThat(liveRuns.has(p.id), 'No live session')
       return liveRuns.get(p.id).answers.reply(c.request, c.text)
     }
+    // Roll back to a saved step. That step becomes the head. Later steps are discarded.
+    if (c.op === 'rollback') {
+      requireThat(!liveRuns.has(p.id), 'Stop the session before rolling back.')
+      requireThat(
+        Number.isSafeInteger(c.event) && handoff.savedSteps(p.id).includes(c.event),
+        'Choose a saved step of this project.'
+      )
+      const current = readJournal(p.id)
+      // A request made for an earlier state must not discard work added since.
+      requireThat(c.head == null || c.head === current.events?.length, 'The project changed. Check its latest step.')
+      const saved = handoff.loadStep(p, c.event).data.journal
+      requireThat(
+        saved.team === p.team && JSON.stringify(team.people()) === JSON.stringify(saved.actors),
+        'The roster changed after this step. It can no longer continue from there.'
+      )
+      const r = handoff.rewind(p, c.event)
+      remember(r)
+      return { ok: true, event: c.event, session: r.sessions.at(-1).id, discarded: current.events.length - c.event }
+    }
     // A saved interruption that can no longer be replayed must not hold the project.
     // Stopping it discards the resume point. Saved checkpoints stay on disk.
     if (c.op === 'stop' && !liveRuns.has(p.id)) {
@@ -1389,7 +1408,9 @@ function createHub({ host, instance, pages }) {
         if (latest && (r.running || r.status === 'Interrupted' || !r.chain)) throw Error('Incomplete activity journal.')
         storage.ledger(p, r)
       }
-      if (latest && latest > r.events.length) throw Error('A newer checkpoint exists.')
+      // A damaged copy of a later step says nothing about the journal. Only a readable one does.
+      if (handoff.savedSteps(p.id).some(step => step > r.events.length && handoff.intact(p, step)))
+        throw Error('A newer checkpoint exists.')
       remember(readJournal(p.id))
     } catch (error) {
       if (!latest || (error.code && error.code !== 'RECOVERY_MISMATCH')) throw error
@@ -1398,20 +1419,28 @@ function createHub({ host, instance, pages }) {
         .filter(k => k.startsWith('session-'))
         .sort((a, b) => Number(b.slice(8)) - Number(a.slice(8)))[0]
       const archived = previous && storage.history(p.id, previous).journal
-      const r = archived?.events.length >= latest ? archived : handoff.lastStep(p).data.journal
-      requireThat(r.team === p.team, 'Restore the original team before recovering this project.')
-      if (fs.existsSync(file))
-        fs.copyFileSync(file, file + '.' + crypto.randomUUID() + '.damaged', fs.constants.COPYFILE_EXCL)
-      const through = r.recovery ? r.events.at(-2).id : r.events.length
-      console.warn('Project %d restored through event %d. Original journal preserved.', p.id, through)
-      if (r.recovery) {
-        r.events.at(-1).text =
-          'Live journal damaged. Restored through event ' + through + '. Resume activity to continue.'
-        delete r.chain
-        storage.ledger(p, r)
-        recovery.seal(r)
+      const step = handoff.savedSteps(p.id).find(step => handoff.intact(p, step))
+      const complete = archived?.events.length >= (step || 1)
+      requireThat(complete || step, 'No verified activity checkpoint is available.')
+      if (complete) {
+        requireThat(archived.team === p.team, 'Restore the original team before recovering this project.')
+        if (fs.existsSync(file))
+          fs.copyFileSync(file, file + '.' + crypto.randomUUID() + '.damaged', fs.constants.COPYFILE_EXCL)
+        console.warn('Project %d restored through event %d. Original journal preserved.', p.id, archived.events.length)
+        atomic(file, archived)
+        return remember(archived)
       }
-      atomic(file, r)
+      requireThat(
+        handoff.loadStep(p, step).data.journal.team === p.team,
+        'Restore the original team before recovering this project.'
+      )
+      // The journal, files and later checkpoints that no longer fit move to a hidden folder
+      // of the project. A stale checkpoint left in place would trigger this again at every start.
+      const r = handoff.rewind(p, step, {
+        keep: true,
+        note: 'Live journal damaged. Restored through event ' + step + '. Resume activity to continue.'
+      })
+      console.warn('Project %d restored through event %d. Original files preserved.', p.id, step)
       remember(r)
     }
   }

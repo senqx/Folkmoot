@@ -8315,6 +8315,38 @@
       if (confirm('Stop this session? It ends now and cannot be resumed. Its versions and history stay.'))
         runLocal('stop')
     }
+    async function rollbackTo(event) {
+      const later = journalData.events.at(-1).id - event
+      if (
+        !confirm(
+          'Roll back to step ' +
+            event +
+            '? It becomes the latest step. The ' +
+            later +
+            ' later steps, their files and their saved copies are deleted and cannot be restored. Save activity first to keep a copy.'
+        )
+      )
+        return
+      try {
+        const res = await fetch('/local', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            op: 'rollback',
+            project: followedProject(),
+            event,
+            head: journalData.events.length
+          })
+        })
+        const data = await res.json()
+        if (!res.ok) throw Error(data.error)
+        document.querySelector('dialog[open]')?.close()
+        await syncProject()
+        mapNotice('Rolled back to step ' + event + '. Choose Resume activity to continue from it.')
+      } catch (e) {
+        mapNotice(e.message)
+      }
+    }
     function discardSaved() {
       if (confirm('Discard this interrupted session? It cannot be resumed afterwards. Saved steps stay available.'))
         runLocal('stop')
@@ -8719,7 +8751,12 @@
                 e.id +
                 '" title="Includes private ballots and files through event ' +
                 e.id +
-                '">Save through this step</a>'
+                '">Save through this step</a>' +
+                (!journalData.running && e.id < journalData.events.at(-1).id
+                  ? ' · <a href="#" onclick="rollbackTo(' +
+                    e.id +
+                    ');return false" title="Make this step the latest one. Later steps are discarded.">Roll back to this step</a>'
+                  : '')
               : ['Stopped', 'Blocked'].includes(e.type) &&
                   journalData.savedSteps?.length &&
                   e.id === journalData.events.at(-1).id
@@ -8741,7 +8778,8 @@
                 e.supporting.map(esc).join('<br>') +
                 '</p><h4>Arguments against</h4><p>' +
                 e.opposing.map(esc).join('<br>') +
-                '</p>'
+                '</p>' +
+                (e.abstaining?.length ? '<h4>Abstentions</h4><p>' + e.abstaining.map(esc).join('<br>') + '</p>' : '')
               : '') +
             (result?.resolution
               ? '<p>Resolved by ' + esc(result.resolution.source) + ' · ' + esc(result.resolution.reason) + '</p>'

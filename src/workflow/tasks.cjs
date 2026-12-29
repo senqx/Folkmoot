@@ -165,6 +165,9 @@ async function tasks({
           .split(' | ')[0]
           .slice(0, 240)
       : JSON.stringify(observed ?? null) + '.'
+  // Open voting rules hide only who cast a ballot. See open in src/voting/voting.cjs.
+  const openResults = !!voting.policyOf(session.disputePolicy).open
+  const unnamed = text => voting.anonymous(text, session.disputePolicy)
   const orchestrator = { id: 0, role: 'Orchestrator' }
   const seat = id => session.assignments.find(s => s.actor === id)
   const familyOf = agent => family(seat(agent.id).model)
@@ -931,7 +934,7 @@ async function tasks({
         )
     })
     if (decision.comments.length)
-      event('Feedback delivered', decision.comments.map(c => voting.anonymous(c.text)).join('\n'), {
+      event('Feedback delivered', decision.comments.map(c => unnamed(c.text)).join('\n'), {
         actor: 0,
         to: developer.id,
         sourceDecision: decision.id
@@ -1066,8 +1069,21 @@ async function tasks({
         if (decision.accepted) return release(html, version, developer)
         declined = true
         problems = [
-          ...decision.comments.map(c => 'Reviewer: ' + voting.anonymous(c.text)),
-          ...(decision.resolution?.action === 'revise' ? ['Resolution: ' + decision.resolution.reason] : [])
+          ...decision.comments.map(c => 'Reviewer: ' + unnamed(c.text)),
+          // Open rules pass on what abstaining reviewers asked and how the ballots fell, without names.
+          ...(openResults ? decision.notes.map(n => 'Reviewer (abstained): ' + n.text) : []),
+          ...(decision.resolution?.action === 'revise' ? ['Resolution: ' + decision.resolution.reason] : []),
+          ...(openResults && decision.count
+            ? [
+                'Review result: ' +
+                  decision.count.yes +
+                  ' yes · ' +
+                  decision.count.no +
+                  ' no · ' +
+                  decision.count.abstained +
+                  ' abstained'
+              ]
+            : [])
         ]
         if (!problems.length) problems = ['The team did not approve v' + version + '. Address the review.']
       } else if (attempt.rejected && previous?.declined) {

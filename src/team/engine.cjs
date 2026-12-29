@@ -127,12 +127,15 @@ function createEngine(file, meta, latestRun, hub) {
         d.limit <= 10 &&
         Number.isInteger(d.role) &&
         d.s.roles[d.role] &&
-        // A repair needs an author, so some agent must hold the repair role.
-        d.s.agents.some(a => a.role === d.role) &&
         typeof d.floor === 'boolean' &&
         Number.isFinite(d.repair) &&
         d.repair >= 0 &&
         d.repair <= 100
+    )
+    // A repair needs an author, so some agent must hold the repair role.
+    requireThat(
+      d.s.agents.some(a => a.role === d.role),
+      'Assign at least one agent to the repair role.'
     )
   }
   function scenario(d) {
@@ -167,6 +170,8 @@ function createEngine(file, meta, latestRun, hub) {
       curve: path(t, r, d.role, 10, 0)
     }
   }
+  // A team saved with a repair role that no agent holds still loads. Its first held role takes over.
+  if (db.s?.agents?.length && !db.s.agents.some(a => a.role === db.role)) db.role = db.s.agents[0].role
   let model = assess(db)
   const now = () => new Date().toISOString(),
     idName = i => 'A' + String(i).padStart(2, '0')

@@ -81,6 +81,7 @@ node thingmote.cjs help run --json
 | --- | --- |
 | `suspend PROJECT` | Save an interruption point and release the running session. |
 | `recover PROJECT` | Verify and resume an interruption with the current team. |
+| `rollback PROJECT [EVENT]` | List the saved steps of a stopped project. Add EVENT to make that step the head. Later steps, their files and their checkpoints are discarded. Then use recover. |
 | `export PROJECT FILE.thingmote.json [EVENT\|latest]` | Save private activity, including ballots. Choose a saved event or latest for the last verified step. Existing files are protected. Alias `save-activity`. |
 | `import FILE.thingmote.json [--team NAME]` | Preview a trusted file. Add --team NAME to restore a separate team and project, then use recover. Alias `open-activity`. |
 

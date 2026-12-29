@@ -29,7 +29,7 @@ If a model request fails or a ballot is still malformed after its retry, check f
 
 ## Review policy
 
-Every session uses the `consensus` policy, recorded as `consensus-v8`. Every agent except the author reviews the same version privately. At least 80% YES approves and at least 80% NO returns the version for revision. A split or a proven NO triggers one anonymous exchange and a final private ballot. With five or more voters, a lone unproven NO does not. [Voting](voting.md) describes the rule and the earlier versions that saved sessions keep. Recovery and audit use the policy each session recorded.
+Every session uses the `consensus` policy, recorded as `consensus-v9`. Every agent except the author reviews the same version privately. At least 80% YES approves and at least 80% NO returns the version for revision. A split or a proven NO triggers one anonymous exchange and a final private ballot. With five or more voters, a lone unproven NO does not. [Voting](voting.md) describes the rule and the earlier versions that saved sessions keep. Recovery and audit use the policy each session recorded.
 
 The session report in **Team activity** and `audit PROJECT` shows development calls, reported input, output and total tokens by model and activity. Calls without reported totals are counted under missing usage. Cached input and reasoning already included in provider totals are counted once.
 
@@ -61,7 +61,7 @@ Use your own project ID. `stop` cancels the job. On an interrupted project, `sto
 
 Thingmote writes a private, compressed checkpoint for each new activity milestone under `data/projects/PROJECT/checkpoints/EVENT.json.gz`. Each copy contains the complete history through the step, the inputs needed to replay it, model responses and files. A proposed vote preserves its question. Only a completed decision establishes the outcome. The active journal can also contain later, partial work. Terminal outcomes are recorded separately in session history.
 
-On startup Thingmote checks the journal first. If it is missing or damaged, Thingmote looks for a verified saved state, preserves any damaged journal beside the replacement and reports the recovered event. It does not automatically start providers or spend tokens. If your latest run stopped or was blocked, the original record stays intact. Open a finished step in **Team activity** and choose **Save through this step**, or choose **Save last completed step** on the stopped run. Restore the file through **Projects → Open activity**. This creates a separate project. You can inspect the original failure and retry the unfinished work independently.
+On startup Thingmote checks the journal first. If it is missing or damaged, Thingmote looks for a verified saved state and reports the recovered event. The damaged journal, the files and the later checkpoints that no longer fit move to a hidden `.discarded-…` folder of the project, so nothing is lost. A damaged checkpoint is skipped. It does not automatically start providers or spend tokens. If your latest run stopped or was blocked, the original record stays intact. Open a finished step in **Team activity** and choose **Save through this step**, or choose **Save last completed step** on the stopped run. Restore the file through **Projects → Open activity**. This creates a separate project. You can inspect the original failure and retry the unfinished work independently.
 
 ```sh
 node thingmote.cjs export 1 latest.thingmote.json latest
@@ -70,6 +70,20 @@ node thingmote.cjs import selected.thingmote.json
 ```
 
 Use a saved **event ID** from `status PROJECT --json` or a checkpoint download filename. The numbers on the cards count visible steps and can differ from event IDs. An exact export fails if that copy is damaged. `latest` checks copies newest first. Earlier versions cannot retroactively generate missing steps. Independent copies use more disk as the history grows. Keep a separate backup before moving or deleting the project.
+
+## Roll back to a saved step
+
+When an earlier decision turns out wrong, return the project to the step before it. Stop the session first. In **Team activity** open a saved step and choose **Roll back to this step**, or use the CLI.
+
+```sh
+node thingmote.cjs rollback 1
+node thingmote.cjs rollback 1 40
+node thingmote.cjs recover 1
+```
+
+The first command lists the saved steps with their event IDs. The second makes event 40 the latest step. The journal, the project files and the published workspace return to that step. Every later step, session, file and checkpoint is deleted. No branch is kept, so use **Save activity** first if you want a copy. The project is then interrupted at that step. **Resume activity** or `recover` continues the same session from there.
+
+Resuming needs the roster and the model assignments the step was saved with. If the roster changed, the rollback is refused. If only model assignments changed, restore them, or discard the interruption with `stop` and start a new session from that step.
 
 ## Move activity to a new team
 

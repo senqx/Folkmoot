@@ -208,7 +208,10 @@ test('Reviewers cannot invent outcomes, conflate separate cases or block on opti
     assert.ok(ballot({ kind: 'failure', required: 'T2', observed: 'FAIL' }, tests).nonblocking)
   }
   for (const kind of ['suggest', 'clarify']) assert.ok(ballot({ vote: 'YES', kind, correction: '' }).yes)
-  assert.throws(() => deliberation.testCards([{ name: 'Load' }], [{ name: 'Other', passed: false }]))
+  assert.throws(
+    () => deliberation.testCards([{ name: 'Load' }], [{ name: 'Other', passed: false }]),
+    /Wrong result for Load/
+  )
 })
 test('Executable instructions survive long context without being reported as executed', () => {
   const test = {
@@ -286,7 +289,10 @@ test('Invalid reviews get a single format retry, remain auditable and never beco
     { evidence: 'E5', vote: 'YES', reason: 'Looks complete' },
     { evidence: 'E1', vote: 'NO', reason: 'Missing a row', correction: 'none' }
   ])
-    assert.throws(() => deliberation.parse(JSON.stringify(obj), ['E1']))
+    assert.throws(
+      () => deliberation.parse(JSON.stringify(obj), ['E1']),
+      /Cite an available evidence ID|Give a specific correction for NO/
+    )
 })
 test('A reversal can be unscored or worse, a hard gate is independent of majority', () => {
   const first = [false, false, true].map((yes, actor) => ({ actor, yes }))
@@ -297,7 +303,10 @@ test('A reversal can be unscored or worse, a hard gate is independent of majorit
   assert.equal(cmp.switched, 3)
   assert.equal(deliberation.compare(first, last).verdict, 'unscored')
   assert.equal(deliberation.compare(first, first).changed, false)
-  assert.throws(() => deliberation.compare(first, [first[0], ...first.slice(0, 2)]))
+  assert.throws(
+    () => deliberation.compare(first, [first[0], ...first.slice(0, 2)]),
+    /Incomplete or duplicate private ballot/
+  )
 })
 test('Model selection uses exact agent, role, team and global precedence', () => {
   const cfg = {
@@ -313,9 +322,9 @@ test('Model selection uses exact agent, role, team and global precedence', () =>
   assert.equal(resolve(6, { id: 9, role: 'Tester' }, cfg).model, 'role')
   assert.equal(resolve(6, { id: 9, role: 'Designer' }, cfg).model, 'team')
   assert.equal(resolve(1, null, cfg).model, 'global')
-  assert.throws(() => local('https://example.org/v1'))
-  assert.throws(() => local('http://127.0.0.1:8000/v1?model=test'))
-  assert.throws(() => resolve(1, null, { providers: [], bindings: [] }))
+  assert.throws(() => local('https://example.org/v1'), /Use http:\/\/127\.0\.0\.1:PORT\/v1/)
+  assert.throws(() => local('http://127.0.0.1:8000/v1?model=test'), /Use http:\/\/127\.0\.0\.1:PORT\/v1/)
+  assert.throws(() => resolve(1, null, { providers: [], bindings: [] }), /No model assigned for A00/)
 })
 test('Agent browser cases can address document or window key handlers without creating fake DOM elements', async t => {
   const checks = require('../src/browser/checks.cjs')
@@ -560,13 +569,13 @@ test('Optional channels are disabled by default, filter and deduplicate inbound 
     file: require('node:path').join(__dirname, 'missing-fixture-' + Date.now() + '.json')
   }
   const empty = create({ ...options, env: {} })
-  assert.throws(() => empty.set(3, { id: 'fixture', enabled: true }))
+  assert.throws(() => empty.set(3, { id: 'fixture', enabled: true }), /Set the listed environment variables/)
   const hub = create({ ...options, env: { THINGMOTE_FIXTURE_3_TOKEN: 'sensitive' } })
   assert.equal(hub.list(3)[0].enabled, false)
   hub.notify(3, 'Hidden')
   await hub.tick()
   assert.deepEqual(sent, [])
-  assert.throws(() => hub.set(2, { id: 'fixture', enabled: true }))
+  assert.throws(() => hub.set(2, { id: 'fixture', enabled: true }), /Invalid channel selection/)
   hub.choose(3, { id: 'fixture', operator: 'owner', previous: '', confirm: true })
   hub.set(3, { id: 'fixture', enabled: true, inbound: true })
   hub.notify(3, 'Done')
@@ -646,7 +655,10 @@ test('A channel answers its open question with an option number or your own word
   hub.set(0, { id: 'fixture', enabled: true, inbound: true })
   await hub.tick()
   assert.equal(sent.length, 0)
-  assert.throws(() => hub.set(0, { id: 'fixture', enabled: true, directions: true }))
+  assert.throws(
+    () => hub.set(0, { id: 'fixture', enabled: true, directions: true }),
+    /Select a supported private chat for remote answers/
+  )
   // Without remote answers the question stays in Thingmote and text goes to the Orchestrator.
   post('/chat')
   post('What is happening?')
@@ -719,6 +731,58 @@ test('The primary channel pauses, resumes and stops the running project, and sto
   assert.deepEqual(calls, ['pause', 'resume'])
   assert.match(await send('approve'), /Alpha · Stopped$/)
   assert.deepEqual(calls, ['pause', 'resume', 'stop apply'])
+})
+test('A message the provider keeps refusing is dropped after one minute, and later messages pass', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const { create } = require('../src/chat/plugins.cjs')
+  const sent = []
+  const hub = create({
+    active: () => true,
+    atomic: () => {},
+    env: {},
+    providers: [
+      {
+        id: 'fixture',
+        fields: [],
+        send: async (c, text) => {
+          if (text.includes('refused')) throw Error('Rejected by the provider')
+          sent.push(text)
+        },
+        read: async () => []
+      }
+    ],
+    reply: async () => 'OK',
+    file: require('node:path').join(__dirname, 'absent-drop-' + Date.now() + '.json')
+  })
+  hub.choose(0, { id: 'fixture', operator: 'owner', previous: '', confirm: true })
+  hub.set(0, { id: 'fixture', enabled: true, inbound: true })
+  hub.notify(0, 'This one is refused')
+  hub.notify(0, 'Build finished')
+  const status = () => hub.list(0).find(p => p.id === 'fixture').status
+  // Many quick failures within the minute keep the message. Only elapsed time drops it.
+  for (let i = 0; i < 30; i++) await hub.tick()
+  assert.deepEqual(sent, [])
+  assert.equal(status(), 'Delivery or inbox error')
+  t.mock.timers.tick(59000)
+  await hub.tick()
+  assert.deepEqual(sent, [])
+  t.mock.timers.tick(1000)
+  await hub.tick()
+  await hub.tick()
+  assert.equal(sent.length, 1)
+  assert.match(sent[0], /Build finished$/)
+  // The next refused message gets its own minute.
+  hub.notify(0, 'Also refused')
+  await hub.tick()
+  t.mock.timers.tick(30000)
+  await hub.tick()
+  hub.notify(0, 'Tests passed')
+  await hub.tick()
+  assert.equal(sent.length, 1)
+  t.mock.timers.tick(30000)
+  await hub.tick()
+  await hub.tick()
+  assert.match(sent.at(-1), /Tests passed$/)
 })
 test('A long team question arrives in full across parts and can be answered from the channel', async () => {
   const { create } = require('../src/chat/plugins.cjs')
@@ -1140,7 +1204,7 @@ test('Teams, Outlook, Telegram and Slack use only the configured recipient and s
   })
   for (const p of builtins) {
     if (p.id === 'slack') {
-      await assert.rejects(p.send({ ...c, CHAT: 'C123' }, 'Hello', signal))
+      await assert.rejects(p.send({ ...c, CHAT: 'C123' }, 'Hello', signal), /Use a direct message/)
       c.CHAT = 'D123'
     }
     await p.send(c, 'Hello', signal)

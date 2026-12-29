@@ -2,7 +2,9 @@
 
 Notable changes for people who run Thingmote. Saved sessions keep the voting rule they started with, so an upgrade never changes a recorded outcome.
 
-## Unreleased
+## 0.2.0 · Unreleased
+
+Thingmote is in beta. A workspace or a saved session of 0.1.0 is not read by this version.
 
 ### Changed
 
@@ -13,7 +15,8 @@ Notable changes for people who run Thingmote. Saved sessions keep the voting rul
 - **Browser suites** can hold up to 64 cases and use contract steps that read `window.thingmote.state()`.
 - **Live teams.** The 95% accuracy goal is advisory across simulation, smoke tests and live projects. The optimizer accepts your own target. A team can launch with three or more members. With seven members, one author can submit to six independent reviewers.
 - **Ember Tiles** gives every condition the same [acceptance tests](benchmarks/ember/tests.json) and scores each version on ten private checks through that interface.
-- **Voting.** New sessions use `consensus-v8`. The author of a version does not vote on it. A ballot reason longer than 220 characters is shortened instead of refused. A clear 80% decision in either direction can finish in one ballot, so with five or more voters a lone unproven NO no longer opens discussion. A split or a proven NO gets one anonymous discussion and revote. A proof that still stands returns the work for revision. Verified blockers and mandatory checks still apply. See [Voting](docs/voting.md).
+- **Open results.** New sessions use `consensus-v9`. Agents see the whole goal, the whole source and how each ballot fell. Only the identity behind a ballot stays hidden. A developer receives every objection, every abstention with its reason and the count. Facts such as `0:59` or `3-2` are no longer removed from a reason. The author of a version does not vote on the resolution of its dispute, and resolution voters read the complete source. Abstentions are listed apart from objections. Sessions recorded as `consensus-v8` replay unchanged. See [Voting](docs/voting.md#what-agents-see).
+- **Voting.** `consensus-v8` set the thresholds that `consensus-v9` keeps. The author of a version does not vote on it. A ballot reason longer than 220 characters is shortened instead of refused. A clear 80% decision in either direction can finish in one ballot, so with five or more voters a lone unproven NO no longer opens discussion. A split or a proven NO gets one anonymous discussion and revote. A proof that still stands returns the work for revision. Verified blockers and mandatory checks still apply. See [Voting](docs/voting.md).
 - **Local models.** Optional downloads now focus on Qwen3.8 27B and Gemma 4 31B. GPU mode checks for layer offload at startup. See [Models](docs/models.md) before upgrading.
 - **Code layout.** Modules are grouped by area under `src/cli`, `src/server`, `src/team`, `src/workflow`, `src/voting`, `src/browser`, `src/models`, `src/chat` and `src/storage`. Run `node src/storage/audit.cjs PROJECT_ID` instead of `node src/audit.cjs PROJECT_ID`.
 - **Repository layout.** Contributing, security, code of conduct and governance live in `.github/`. The name and logo guidelines are part of [governance](.github/GOVERNANCE.md#name-and-logo). Prettier settings are in `package.json`. `examples/seven.json` is now `examples/team.seven.json`. The 22-profile team example is removed. [Individual initialization](docs/models.md#individual-initialization) shows how to load briefs from files.
@@ -43,6 +46,9 @@ Notable changes for people who run Thingmote. Saved sessions keep the voting rul
 - An answer that cannot be written to the journal ends the session instead of leaving the project locked. A damaged chat file no longer turns an approved session into a stopped one.
 - A team with an interrupted project cannot be deleted, and an interrupted project cannot be finished or archived, until the session is resumed or stopped.
 - One unreadable team file no longer keeps the service from starting.
+- After a damaged journal is restored from a checkpoint, later checkpoints and files that no longer fit are set aside, so the restore is not repeated at every start and the resumed session can publish its files. A damaged checkpoint no longer triggers a restore of a healthy journal.
+- `audit` refuses an approved version that no accepted release vote precedes, and an activity chain whose blocks do not link.
+- A chat message the provider keeps refusing is dropped after one minute instead of after 20 attempts, which a fast channel used up in about 40 seconds.
 - Workspace has a Stop button for a running session, shows an abstention as an abstention in the activity list, keeps a pending question flagged until you answer it, and offers Request correction only when an approved version exists.
 
 - The Codex and Claude bridge passes the ballot schema to the CLI, so compact ballots are valid again.
@@ -66,6 +72,7 @@ Notable changes for people who run Thingmote. Saved sessions keep the voting rul
 
 ### Added
 
+- **Roll back to a saved step.** On a stopped project, open a saved step in Team activity and choose **Roll back to this step**, or run `node thingmote.cjs rollback PROJECT EVENT`. That step becomes the latest one. Later steps, sessions, files and checkpoints are deleted, and **Resume activity** continues from it. See [Decisions and recovery](docs/decisions-and-recovery.md#roll-back-to-a-saved-step).
 - [Four-way comparison kit](benchmarks/comparison/README.md) with two development tasks, aggregate Gemma baselines and a [Codex handoff](benchmarks/comparison/PROMPT.md) for GPT and Claude.
 - [Independent repair investigation](docs/workflow.md#task-workflow) for new sessions. A failed repair stays in the history while the next developer works from the retained version. Older checkpoints keep their original repair sequence.
 - An optional [live direct-review monitor](benchmarks/review/README.md#monitor-in-workspace) shows active requests, returned ballots and completed comparisons. It stays disabled unless you select a run label.
