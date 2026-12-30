@@ -420,7 +420,7 @@ test(
     assert.equal(done.status, 'Ready for inspection', JSON.stringify(events.at(-1)))
     assert.equal(done.sessions[0].workflowPolicy, 'tasks-v1')
     // A page that reaches for the network never becomes a version, and every version blocks the network.
-    assert.equal(done.sessions[0].networkPolicy, 'offline-v1')
+    assert.equal(done.sessions[0].networkPolicy, 'offline-v2')
     assert.ok(page.includes('<script>') && builds >= 3)
     assert.match(
       events.find(e => e.type === 'Draft retry' && e.workType === 'Implementation').text,
@@ -435,6 +435,63 @@ test(
       assert.equal(released.split('Content-Security-Policy').length, 2, 'The policy is written once')
       assert.doesNotMatch(released, /example\.org/)
     }
+    // A rollback that cannot move the files aside leaves the project as it was. One cut short
+    // before the journal was written is undone at the next start.
+    {
+      const storage = load('storage'),
+        handoff = load('handoff')
+      const p = storage.readJson(storage.catalog(), []).find(x => x.id === 1)
+      const folder = storage.safe('projects', '1')
+      const listing = () =>
+        fs
+          .readdirSync(folder, { recursive: true })
+          .map(String)
+          .filter(name => fs.statSync(path.join(folder, name)).isFile())
+          .sort()
+          .map(name => name + ' ' + fs.readFileSync(path.join(folder, name)).length)
+      const intact = listing()
+      const step = handoff.savedSteps(1).at(-1)
+      const { renameLocal, atomic } = storage
+      t.after(() => Object.assign(storage, { renameLocal, atomic }))
+      storage.renameLocal = () => {
+        throw Object.assign(Error('File in use'), { code: 'EPERM' })
+      }
+      assert.throws(() => handoff.rewind(p, step), /File in use/)
+      assert.deepEqual(listing(), intact)
+      // The journal write fails and so does the undo, as when the service is killed midway.
+      let moves = 0
+      storage.renameLocal = (from, to) => renameLocal(from, to)
+      storage.atomic = (file, value) => {
+        if (file !== storage.journal(1)) return atomic(file, value)
+        storage.renameLocal = () => {
+          throw Error('Service stopped ' + ++moves)
+        }
+        throw Error('Service stopped')
+      }
+      assert.throws(() => handoff.rewind(p, step), /Service stopped/)
+      Object.assign(storage, { renameLocal, atomic })
+      assert.notDeepEqual(listing(), intact)
+      assert.ok(fs.existsSync(path.join(folder, 'rollback.json')))
+      assert.equal(handoff.settle(p), true)
+      assert.deepEqual(listing(), intact)
+      assert.equal(handoff.settle(p), false)
+    }
+    // From offline-v2 a page that sends its user elsewhere is returned, and a comment that
+    // mentions the head does not take the policy.
+    const { networkProblem, offline } = load('tasks')
+    const leaves = script => networkProblem('<!doctype html><html><head></head><body><script>' + script, true)
+    assert.match(leaves('location.href = "https://example.org/?s=" + score'), /uses location\.href to leave itself/)
+    assert.match(leaves('window.location = target'), /uses window\.location to leave itself/)
+    assert.match(leaves('location.replace(next)'), /uses location\.replace to leave itself/)
+    assert.match(leaves('window.open("https://example.org")'), /uses window\.open to leave itself/)
+    assert.match(networkProblem('<meta http-equiv="refresh" content="0;url=//example.org">', true), /to leave itself/)
+    for (const fine of ['location.hash = "#board"', 'player.location = 3', 'if (location.href === start) reset()'])
+      assert.equal(leaves(fine), '', fine)
+    assert.equal(leaves('location.href = "https://example.org"').length > 0, true)
+    assert.equal(networkProblem('<script>location.href = "https://example.org"', false), '')
+    const commented = '<!doctype html><html><!-- styles live in <head> --><head><title>x</title></head></html>'
+    assert.match(offline(commented, true), /--><head><meta http-equiv="Content-Security-Policy"/)
+    assert.match(offline(commented, false), /in <head><meta http-equiv="Content-Security-Policy"/)
     // The cross-check came from another model family than the orchestrator and led to one recheck.
     assert.equal(events.find(e => e.type === 'Investigating' && e.stage === 'Acceptance tests').actor, 3)
     assert.equal(events.filter(e => e.type === 'Preparing' && e.stage === 'Acceptance tests').length, 2)
@@ -574,7 +631,8 @@ test(
       )
     assert.notEqual(noRightScore, page)
     let builds = 0,
-      objections = 0
+      objections = 0,
+      objector
     const models = [
       'gpt-orchestrator',
       'gpt-one',
@@ -589,9 +647,17 @@ test(
       if (req.url === '/v1/models') return res.end(JSON.stringify({ data: models.map(id => ({ id })) }))
       let body = ''
       for await (const chunk of req) body += chunk
-      const { messages } = JSON.parse(body)
+      const { messages, model } = JSON.parse(body)
       const [system, prompt] = [messages[0].content, messages[1].content]
       const ballot = () => {
+        // One reviewer objects to build 3 in the panel and again in the team vote.
+        if (prompt.includes('<!-- build 3 -->') && (objector ??= model) === model)
+          return {
+            vote: 'NO',
+            evidence: 'E2',
+            reason: 'A move sometimes leaves a tile behind.',
+            correction: 'Check the slide.'
+          }
         if (prompt.includes('<!-- build 1 -->'))
           return {
             vote: 'NO',
@@ -646,13 +712,22 @@ test(
           'Turn your objection into one executable scenario',
           () => ({
             scenarios: [
-              {
-                id: 'P1',
-                title: 'Merging right scores the merge',
-                given: given([0, 0, 2, 2]),
-                when: [{ key: 'ArrowRight' }],
-                then: [{ state: 'score', equals: 4 }]
-              }
+              // The proof for build 3 spawns random tiles, so it never fails the same way twice.
+              prompt.includes('Your objection to v3')
+                ? {
+                    id: 'P2',
+                    title: 'Two moves leave one tile',
+                    given: { board: [[2, 2, 0, 0], empty, empty, empty] },
+                    when: [{ key: 'ArrowLeft' }, { key: 'ArrowDown' }, { key: 'ArrowRight' }],
+                    then: [{ state: 'board', equals: [empty, empty, empty, [0, 0, 0, 4]] }]
+                  }
+                : {
+                    id: 'P1',
+                    title: 'Merging right scores the merge',
+                    given: given([0, 0, 2, 2]),
+                    when: [{ key: 'ArrowRight' }],
+                    then: [{ state: 'score', equals: 4 }]
+                  }
             ]
           })
         ],
@@ -722,6 +797,23 @@ test(
     const artifacts = load('storage').safe('projects', '1', 'artifacts', '1')
     const regression = JSON.parse(fs.readFileSync(path.join(artifacts, 'regression.json'), 'utf8'))
     assert.ok(regression.added.includes('R1.1.1'))
+    // The objection to version 3 came with a test that gave no reproducible result. It proves nothing,
+    // never becomes binding, and its reviewer is asked once although the team vote heard the objection too.
+    const weak = events.filter(e => e.type === 'Objection not proven' && e.version === 3)
+    assert.equal(weak.length, 1)
+    assert.match(weak[0].text, /^R1\.2\.1 gave no reproducible wrong result on v3\./)
+    assert.ok(!regression.added.includes('R1.2.1'))
+    assert.equal(events.filter(e => e.type === 'Preparing' && e.stage === 'Proof').length, 2)
+    const final = events.findLast(e => e.type === 'Decision')
+    assert.deepEqual([final.yes, final.comments.length, final.comments[0].from], [true, 1, weak[0].actor])
+    // A panel that passes a version on has not approved it.
+    const chain = load('activity').chainHead(done.events)
+    const screened = events.filter(e => e.type === 'Decision' && e.screen)
+    assert.deepEqual(
+      screened.map(e => chain.checkpoints.find(c => c.id === e.id).title),
+      ['Returned by the panel', 'Sent to the team vote', 'Sent to the team vote']
+    )
+    assert.equal(chain.checkpoints.find(c => c.id === final.id).title, 'Accepted')
     // The audit accepts panel rounds and counts the proof work as its own activity.
     const [report] = load('audit').audit(1).sessions
     assert.equal(report.decisions.length, 4)
@@ -1115,4 +1207,15 @@ test('A changed roster keeps identities apart, seats without gaps and a skill on
     [1, 3, 4, 5, 6, 7]
   )
   assert.deepEqual(skills(6), ['role.md'])
+  // Removing a role is not a rename. Its skill does not move to the role that takes its position.
+  const cut = structuredClone(engine.state())
+  const gone = cut.s.roles.indexOf('QA')
+  for (const list of [cut.s.roles, cut.s.colors, cut.s.kinds]) list.splice(gone, 1)
+  for (const a of cut.s.agents) a.role = a.role === gone ? 0 : a.role > gone ? a.role - 1 : a.role
+  engine.command({ action: 'settings', ...cut })
+  assert.deepEqual(engine.roleNames(), ['Engineer', 'Reviewer', 'Designer'])
+  assert.deepEqual(
+    engine.people().map(a => skills(a.id)),
+    engine.people().map(() => [])
+  )
 })

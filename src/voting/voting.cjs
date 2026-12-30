@@ -845,6 +845,13 @@ async function deliberate({
     const accepted = comments.length < 2
     const comparison = compare(initial, initial, check, version, disputePolicy)
     const { yes, no, abstained } = tally(initial)
+    // Under open rules the author also hears what abstaining panel members asked and how the ballots fell.
+    const open = !!policyOf(disputePolicy).open
+    const notes = open
+      ? initial
+          .filter(b => ['clarify', 'suggest'].includes(b.kind))
+          .map(b => ({ kind: b.kind, to: maker.id, text: anonymous(message(b), disputePolicy) }))
+      : []
     event(
       'Decision',
       'Panel · ' +
@@ -864,12 +871,12 @@ async function deliberate({
         ballots: initial,
         maker: maker.id,
         comments,
-        notes: [],
+        notes,
         comparison,
         protocol: version
       }
     )
-    return { id: q.id, accepted, comments, notes: [], comparison }
+    return { id: q.id, accepted, comments, notes, comparison, count: open ? { yes, no, abstained } : undefined }
   }
   const review = reviewReason(policy, initial, { check, tests, resolutionOf, disputePolicy, executable })
   let ballots = initial

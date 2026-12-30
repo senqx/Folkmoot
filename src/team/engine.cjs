@@ -799,11 +799,13 @@ function createEngine(file, meta, latestRun, hub) {
       }
       let updated = assess(next)
       next.revision++
-      // A skill assigned to a role follows the role when it is renamed.
+      // A skill assigned to a role follows the role when it is renamed. With a role added or
+      // removed the positions no longer match, so nothing is taken for a rename.
       const renamed = new Map()
+      const sameCount = db.s.roles.length === next.s.roles.length
       db.s.roles.forEach((name, i) => {
         const now = next.s.roles[i]
-        if (now && now !== name && !next.s.roles.includes(name)) renamed.set(name, now)
+        if (sameCount && now && now !== name && !next.s.roles.includes(name)) renamed.set(name, now)
       })
       if (renamed.size) {
         for (const doc of meta.library?.docs || [])

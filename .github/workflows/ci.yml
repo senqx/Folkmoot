@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request replaces its run. A run on main always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -60,4 +61,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           firefox="$(command -v firefox)"
-          THINGMOTE_BROWSER="$firefox" node --test --test-name-pattern="Tideglass verifies both viewport sizes|visible checks verify" test/workflow.test.cjs
+          out="$(THINGMOTE_BROWSER="$firefox" node --test --test-reporter=tap --test-name-pattern="Tideglass verifies both viewport sizes|visible checks verify" test/workflow.test.cjs)" || { echo "$out"; exit 1; }
+          echo "$out"
+          # A renamed or skipped test must not leave this step green.
+          echo "$out" | grep -qx '# pass 2'
+          echo "$out" | grep -qx '# skipped 0'

@@ -919,7 +919,12 @@ function createHub({ host, instance, pages }) {
       )
       const r = handoff.rewind(p, c.event)
       remember(r)
-      return { ok: true, event: c.event, session: r.sessions.at(-1).id, discarded: current.events.length - c.event }
+      return {
+        ok: true,
+        event: c.event,
+        session: r.sessions.at(-1).id,
+        discarded: (current.events?.length ?? c.event) - c.event
+      }
     }
     // A saved interruption that can no longer be replayed must not hold the project.
     // Stopping it discards the resume point. Saved checkpoints stay on disk.
@@ -1023,7 +1028,7 @@ function createHub({ host, instance, pages }) {
       repairPolicy: 'investigate-v1',
       acceptancePolicy: 'all-values-v1',
       directionPolicy: 'plain-words-v1',
-      networkPolicy: 'offline-v1',
+      networkPolicy: 'offline-v2',
       reviewPolicy: 'panel-v1',
       votingProtocol: voting.protocol,
       votingPolicy: 'consensus',
@@ -1422,6 +1427,8 @@ function createHub({ host, instance, pages }) {
   // startup, before any team can issue calls. Keep the suspect bytes for audit.
   function restart(p) {
     const file = journalFile(p.id)
+    // A rollback cut short by a crash is undone or finished before anything reads the project.
+    handoff.settle(p)
     const latest = handoff.savedSteps(p.id)[0]
     if (!fs.existsSync(file) && !latest) return
     try {
