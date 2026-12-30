@@ -2,9 +2,7 @@
 
 [Workflow](workflow.md) · [Formats](formats.md#ballots) · [Decisions and recovery](decisions-and-recovery.md) · [Core decisions](core-decisions.md#voting)
 
-Eligible agents review each decision privately. The author of a version does not vote on it. With seven agents, five of six peers can approve or return a submission. A 3–3 or 4–2 split triggers anonymous review. No author approval is inferred. The orchestrator does not vote. This page is the reference for the default `consensus` policy, recorded in new sessions as `consensus-v9`.
-
-For teams with more than four eligible voters, a rotating [review panel](#review-panel) screens each version before the full vote.
+Eligible agents review each decision privately. The author of a version does not vote on it. With seven agents, five of six peers can approve or return a submission. A 3–3 or 4–2 split triggers anonymous review. No author approval is inferred. The orchestrator does not vote. In a larger team a [review panel](#review-panel) screens each version first. This page is the reference for the default `consensus` policy, recorded in new sessions as `consensus-v9`.
 
 ## Evidence
 
@@ -44,15 +42,15 @@ Mandatory checks apply throughout. A failed required check or a proven NO blocks
 | 15 NO | Declined | Return to owner |
 | 14 YES, 1 proven NO | Discussion | Returned for revision if the proof still stands |
 
+## What agents see
+
+Agents see everything that was decided and why. Only the identity behind a ballot is hidden. The developer who receives a returned version gets every objection, every abstention with its reason, the orchestrator's resolution and the count, such as `3 yes · 2 no · 1 abstained`. Thingmote replaces agent names such as `A03` or `reviewer 2` with `[role]` and removes phrases such as `I voted no`. The operator's journal keeps each ballot with its voter.
+
 ## Review panel
 
 Each session records its review policy. Under `panel-v1`, the default for new sessions, a team with more than four voters screens each version first. Four voters from different model families and roles give one private ballot each. The panel rotates with every version. Two or more NO votes return the version without a team vote. Otherwise every agent except the author votes under the rule above, so the panel never approves on its own. Its decision reads, for example, `Panel · returned · 0 yes · 4 no · 0 abstained`.
 
-A NO that did not stop a version can still be proven. This covers a lone NO in the panel and any NO in a full vote that approved. Thingmote asks that reviewer for one scenario that shows the problem and runs it three times in the browser. If it fails and [triage](workflow.md#task-workflow) keeps it, the version is returned and the scenario becomes a binding test. Sessions recorded as `independent-v1` keep the full vote alone.
-
-## What agents see
-
-Agents see everything that was decided and why. Only the identity behind a ballot is hidden. The developer who receives a returned version gets every objection, every abstention with its reason, the orchestrator's resolution and the count, such as `3 yes · 2 no · 1 abstained`. Thingmote replaces agent names such as `A03` or `reviewer 2` with `[role]` and removes phrases such as `I voted no`. The operator's journal keeps each ballot with its voter.
+A NO that did not stop a version can still be proven. This covers a lone NO in the panel and any NO in a full vote that approved. Thingmote asks that reviewer for one scenario that shows the problem and runs it three times in the browser. If it reaches its expectation and misses it with the same result on every run, and [triage](workflow.md#task-workflow) keeps it, the version is returned and the scenario becomes a binding test. A scenario that breaks earlier or gives a different result on each run proves nothing. A reviewer is asked once per version, also when the panel and the team vote both heard the objection. Passing the panel is not an approval. Team activity shows it as **Sent to the team vote**. Under `consensus-v9` the author of a returned version also receives the panel's count and what abstaining members asked. Sessions recorded as `independent-v1` keep the full vote alone.
 
 ## Why this rule
 

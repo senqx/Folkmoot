@@ -689,6 +689,81 @@ test('A channel answers its open question with an option number or your own word
   assert.deepEqual(replies, ['What is happening?', 'Is the build done?'])
   assert.deepEqual(answers, ['2', 'Use the system setting'])
 })
+test('A stale Orchestrator question does not lock the channel, and Other answers the question tapped', async t => {
+  const { create } = require('../src/chat/plugins.cjs')
+  // Question codes are random. Fixed ones let the test press a button.
+  let codes = 0
+  t.mock.method(require('node:crypto'), 'randomBytes', size => Buffer.alloc(size, ++codes))
+  const sent = [],
+    inbox = [],
+    replies = [],
+    answers = []
+  let pending = [],
+    stale = false
+  const hub = create({
+    active: () => true,
+    atomic: () => {},
+    env: {},
+    providers: [
+      {
+        id: 'fixture',
+        fields: [],
+        directions: true,
+        send: async (c, text) => sent.push(text),
+        read: async () => inbox.slice()
+      }
+    ],
+    questions: () => pending,
+    reply: (id, text, control, followup) => {
+      replies.push([text, followup?.clarification || null])
+      if (followup && stale) throw Error('That question is no longer current.')
+      return text.startsWith('Build')
+        ? { project: 1, clarification: 'c' + replies.length, text: 'Which size?', options: ['Small', 'Large'] }
+        : 'Working'
+    },
+    file: require('node:path').join(__dirname, 'absent-followup-' + Date.now() + '.json')
+  })
+  const send = async text => {
+    inbox.push({ id: String(inbox.length + 1), time: Date.now() + 100, text: 'Thingmote 0: ' + text })
+    await hub.tick()
+    await hub.tick()
+    return sent.at(-1)
+  }
+  const q = {
+    id: 7,
+    projectName: 'Alpha',
+    text: 'Choose a theme?',
+    options: ['Dark', 'Light'],
+    answer: value => {
+      answers.push(value)
+      pending = []
+      return { ok: true, answer: value }
+    }
+  }
+  hub.choose(0, { id: 'fixture', operator: 'owner', previous: '', confirm: true })
+  hub.set(0, { id: 'fixture', enabled: true, inbound: true, directions: true })
+  await send('/chat')
+  assert.match(await send('Build a timer'), /Orchestrator\n\nWhich size\?/)
+  const code = Buffer.alloc(4, codes).toString('hex')
+  // A team question opens after the Orchestrator asked. Other under the Orchestrator's question
+  // sends the next message to the Orchestrator, not to the team question.
+  pending = [q]
+  await hub.tick()
+  assert.match(sent.at(-1), /Alpha · Question #7/)
+  assert.match(await send('pick ' + code + ' other'), /Write your answer to “Which size\?”\.$/)
+  await send('Medium')
+  assert.deepEqual(replies.at(-1), ['Medium', 'c1'])
+  assert.deepEqual(answers, [])
+  await send('2')
+  assert.deepEqual(answers, ['2'])
+  // The chat moved past the next question before its answer arrived. The channel says so once
+  // and then works again.
+  await send('Build a clock')
+  stale = true
+  assert.match(await send('Large'), /That question is no longer current\. No answer was applied\./)
+  await send('Are you there?')
+  assert.deepEqual(replies.at(-1), ['Are you there?', null])
+})
 test('The primary channel pauses, resumes and stops the running project, and stop waits for approval', async () => {
   const { create } = require('../src/chat/plugins.cjs')
   const sent = [],

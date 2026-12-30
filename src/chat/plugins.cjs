@@ -624,6 +624,8 @@ function create({
   // channel that requested the preview, for the exact saved proposal.
   // A new connection or a change of primary always starts in navigation.
   const chatting = new WeakSet()
+  // The question whose Other button was tapped. The next message answers that one.
+  const others = new WeakMap()
   const previews = new WeakMap()
   const sockets = new WeakMap()
   function closeSocket(s) {
@@ -633,6 +635,8 @@ function create({
   async function converse(team, s, text, alive, time = Date.now()) {
     if (!alive()) return null
     answered.delete(s)
+    const tapped = others.get(s)
+    others.delete(s)
     // A command leaves chat. Only /chat forwards later text to the Orchestrator.
     if (text.startsWith('/')) {
       chatting.delete(s)
@@ -657,7 +661,11 @@ function create({
     const saved = previews.get(s)
     const command = /^(approve|reject)(?:\s+([a-f0-9]{12}))?$/i.exec(text)
     const button = /^pick ([a-f0-9]{8}) (other|[1-9]\d*)$/.exec(text)
-    const question = button ? resolveQuestion(team, s, button[1]) : openQuestion(team, s, time)
+    const question = button
+      ? resolveQuestion(team, s, button[1])
+      : tapped && pendingQuestions(team, s).includes(tapped)
+        ? tapped
+        : openQuestion(team, s, time)
     // A team question sent after the proposal is what a typed approve or reject now answers.
     // The earlier proposal stays open for its button or its code.
     const later = question && saved && !command?.[2] && (prompts.get(s)?.get(question)?.time ?? 0) > saved.time
@@ -673,18 +681,22 @@ function create({
       if (!question) return '⚠️ That question is no longer active. No answer was applied.'
       if (button[2] === 'other') {
         answered.add(s)
+        others.set(s, question)
         return 'Write your answer to “' + question.text.slice(0, 180) + '”.'
       }
       text = question.options?.[Number(button[2]) - 1]
       if (!text) return '⚠️ That option is unavailable.'
       if (question !== target) return record(s, question, text)
-    } else if (question) return record(s, question, text)
+    } else if (question && question !== target) return record(s, question, text)
     if (!chatting.has(s) && !target) return '⚠️ Message not sent. Use /chat to talk to the Orchestrator first.'
     if (target) followups.delete(s)
     let result
     try {
       result = await reply(team, text, !!s.control, target)
     } catch (error) {
+      // A question the chat has moved past stays closed. Keeping it would refuse every later message.
+      if (target && /no longer current/.test(error.message))
+        return '⚠️ That question is no longer current. No answer was applied. Use /chat to write to the Orchestrator.'
       // The orchestrator's question is still open when its answer could not be delivered.
       if (target && !followups.has(s)) followups.set(s, target)
       throw error

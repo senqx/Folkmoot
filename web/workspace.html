@@ -4662,10 +4662,12 @@
             : '') +
           (needs.length
             ? '<h3>Waiting for</h3>' +
-              needs.map(x => '<p>#L' + x.id + ' · ' + esc(x.title) + ' · ' + esc(ticketName(x.owner)) + '</p>').join('')
+              needs
+                .map(x => '<p>#L' + Number(x.id) + ' · ' + esc(x.title) + ' · ' + esc(ticketName(x.owner)) + '</p>')
+                .join('')
             : '') +
           (t.pilot ? '<p>Browser build v' + Number(t.pilot.version) + '</p>' : '') +
-          (t.range ? '<p>index.html · lines ' + t.range.start + '–' + t.range.end + '</p>' : '')
+          (t.range ? '<p>index.html · lines ' + Number(t.range.start) + '–' + Number(t.range.end) + '</p>' : '')
       )
     }
     function drawBoard() {
@@ -7885,7 +7887,7 @@
       return (
         a +
         (e.model ? e.model + ' · ' : '') +
-        (e.question && typeof e.yes === 'boolean'
+        (e.question && typeof e.yes === 'boolean' && !e.screen
           ? (e.type === 'Decision' ? e.yes : ballotValue(e)) === null
             ? 'Abstained · '
             : ((e.type === 'Decision' ? e.yes : ballotValue(e)) ? 'Yes' : 'No') + ' · '
@@ -7961,9 +7963,9 @@
                   ? '<a href="/artifact/' +
                     followedProject() +
                     '/' +
-                    e.session +
+                    Number(e.session) +
                     '/' +
-                    e.version +
+                    Number(e.version) +
                     '">Download source</a>'
                   : '') +
                 '</div>'
@@ -8315,11 +8317,15 @@
       if (confirm('Stop this session? It ends now and cannot be resumed. Its versions and history stay.'))
         runLocal('stop')
     }
-    async function rollbackTo(event) {
-      const later = journalData.events.at(-1).id - event
+    // The project and its latest step are those shown when the link was drawn, so a click
+    // can never reach another project or discard work added since.
+    async function rollbackTo(event, project, head) {
+      const later = head - event
       if (
         !confirm(
-          'Roll back to step ' +
+          'Roll back ' +
+            (activeProject()?.name || 'this project') +
+            ' to step ' +
             event +
             '? It becomes the latest step. The ' +
             later +
@@ -8333,9 +8339,9 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             op: 'rollback',
-            project: followedProject(),
+            project,
             event,
-            head: journalData.events.length
+            head
           })
         })
         const data = await res.json()
@@ -8344,7 +8350,8 @@
         await syncProject()
         mapNotice('Rolled back to step ' + event + '. Choose Resume activity to continue from it.')
       } catch (e) {
-        mapNotice(e.message)
+        // A notice would hide behind the open step. The refusal must be seen.
+        alert('Not rolled back. ' + e.message)
       }
     }
     function discardSaved() {
@@ -8394,6 +8401,8 @@
     function tokenReport(session) {
       const u = session?.usage
       if (!u?.calls) return ''
+      // An opened activity file is not trusted. Only numbers reach the page from here.
+      const n = value => Number(value) || 0
       const rows = group =>
         Object.entries(group)
           .map(
@@ -8401,17 +8410,17 @@
               '<tr><td>' +
               esc(name) +
               '</td><td>' +
-              r.calls +
+              n(r.calls) +
               '</td><td>' +
-              r.input +
+              n(r.input) +
               '</td><td>' +
-              (r.cached ?? 0) +
+              n(r.cached) +
               '</td><td>' +
-              r.output +
+              n(r.output) +
               '</td><td>' +
-              r.total +
+              n(r.total) +
               '</td><td>' +
-              r.missing +
+              n(r.missing) +
               '</td></tr>'
           )
           .join('')
@@ -8423,14 +8432,14 @@
         '</tbody></table>'
       return (
         '<details><summary>' +
-        u.total.toLocaleString() +
+        n(u.total).toLocaleString() +
         ' reported tokens · ' +
-        u.calls +
+        n(u.calls) +
         ' calls' +
-        (u.missing ? ' · usage unavailable for ' + u.missing : '') +
+        (n(u.missing) ? ' · usage unavailable for ' + n(u.missing) : '') +
         '</summary>' +
-        table('Model', u.models) +
-        table('Activity', u.activities) +
+        table('Model', u.models || {}) +
+        table('Activity', u.activities || {}) +
         '</details>'
       )
     }
@@ -8456,9 +8465,9 @@
         ' active / ' +
         duration(u.elapsedMs) +
         ' · ' +
-        u.runPercent +
+        (Number(u.runPercent) || 0) +
         '% active · ' +
-        u.teamPercent +
+        (Number(u.teamPercent) || 0) +
         '% team utilization</span>'
       )
     }
@@ -8566,7 +8575,7 @@
             (e.type === 'Dispute resolved' && e.source === 'operator')
               ? ' userDecision'
               : '') +
-            (bad ? ' declined' : e.type === 'Decision' && result?.yes === true ? ' passed' : '') +
+            (bad ? ' declined' : e.type === 'Decision' && result?.yes === true && !result.screen ? ' passed' : '') +
             '" data-check="' +
             index +
             '" title="' +
@@ -8727,7 +8736,13 @@
           )
           .join('')
         const link = e.digest
-          ? '<a href="/artifact/' + followedProject() + '/' + e.session + '/' + e.version + '">Download source</a>'
+          ? '<a href="/artifact/' +
+            followedProject() +
+            '/' +
+            Number(e.session) +
+            '/' +
+            Number(e.version) +
+            '">Download source</a>'
           : ''
         modal(
           title,
@@ -8754,7 +8769,7 @@
                 '">Save through this step</a>' +
                 (!journalData.running && e.id < journalData.events.at(-1).id
                   ? ' · <a href="#" onclick="rollbackTo(' +
-                    e.id +
+                    [Number(e.id), followedProject(), journalData.events.length].join() +
                     ');return false" title="Make this step the latest one. Later steps are discarded.">Roll back to this step</a>'
                   : '')
               : ['Stopped', 'Blocked'].includes(e.type) &&

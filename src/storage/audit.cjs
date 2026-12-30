@@ -220,14 +220,10 @@ function audit(id) {
       )
     const eligible = new Set(e.panel || roster)
     // Authors do not vote on their own work. Retired sessions recorded this as authorPolicy.
-    if (['independent-v1', 'panel-v1'].includes(reviewed?.reviewPolicy) || reviewed?.authorPolicy === 'single-v1')
-      eligible.delete(e.maker)
+    const independent = ['independent-v1', 'panel-v1'].includes(reviewed?.reviewPolicy)
+    if (independent || reviewed?.authorPolicy === 'single-v1') eligible.delete(e.maker)
     // Under open rules the author of the disputed version does not vote on its resolution either.
-    if (
-      e.resolutionOf &&
-      ['independent-v1', 'panel-v1'].includes(reviewed?.reviewPolicy) &&
-      voting.policyOf(reviewed.disputePolicy).open
-    )
+    if (e.resolutionOf && independent && voting.policyOf(reviewed.disputePolicy).open)
       eligible.delete(rounds.get(e.resolutionOf).maker)
     assert(eligible.size > 0)
     assert.equal(e.expected, eligible.size)
@@ -424,6 +420,7 @@ function audit(id) {
               q.session === e.session &&
               q.maker === e.actor &&
               !q.resolutionOf &&
+              !q.screen &&
               q.accepted === true &&
               q.id > submitted.get(e.session + '/' + e.version) &&
               q.question === 'Release version ' + e.version + ' as meeting the brief?'

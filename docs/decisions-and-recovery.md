@@ -29,7 +29,7 @@ If a model request fails or a ballot is still malformed after its retry, check f
 
 ## Review policy
 
-Every session uses the `consensus` policy, recorded as `consensus-v9`. Every agent except the author reviews the same version privately. At least 80% YES approves and at least 80% NO returns the version for revision. A split or a proven NO triggers one anonymous exchange and a final private ballot. With five or more voters, a lone unproven NO does not. [Voting](voting.md) describes the rule and the earlier versions that saved sessions keep. Recovery and audit use the policy each session recorded.
+Every session uses the `consensus` policy, recorded as `consensus-v9`. In a team with more than four voters, a [review panel](voting.md#review-panel) screens each version first. Every agent except the author then reviews the same version privately. At least 80% YES approves and at least 80% NO returns the version for revision. A split or a proven NO triggers one anonymous exchange and a final private ballot. With five or more voters, a lone unproven NO does not. [Voting](voting.md) describes the rule and the earlier versions that saved sessions keep. Recovery and audit use the policy each session recorded.
 
 The session report in **Team activity** and `audit PROJECT` shows development calls, reported input, output and total tokens by model and activity. Calls without reported totals are counted under missing usage. Cached input and reasoning already included in provider totals are counted once.
 
@@ -81,7 +81,7 @@ node thingmote.cjs rollback 1 40
 node thingmote.cjs recover 1
 ```
 
-The first command lists the saved steps with their event IDs. The second makes event 40 the latest step. The journal, the project files and the published workspace return to that step. Every later step, session, file and checkpoint is deleted. No branch is kept, so use **Save activity** first if you want a copy. The project is then interrupted at that step. **Resume activity** or `recover` continues the same session from there.
+The first command lists the saved steps with their event IDs. The second makes event 40 the latest step. The journal, the project files and the published workspace return to that step. Every later step, session, file and checkpoint is deleted. No branch is kept, so use **Save activity** first if you want a copy. If the rollback fails, or the service stops in the middle of it, the project is put back as it was, at once or at the next start. The project is then interrupted at that step. **Resume activity** or `recover` continues the same session from there.
 
 Resuming needs the roster and the model assignments the step was saved with. If the roster changed, the rollback is refused. If only model assignments changed, restore them, or discard the interruption with `stop` and start a new session from that step.
 

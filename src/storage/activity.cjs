@@ -128,7 +128,11 @@ function transition(r, e) {
       set(e.actor, 'Waiting for input', 'Decision pending', [0])
       break
     case 'Decision':
-      wait([0], e.yes ? 'Accepted' : 'Rejected')
+      // A panel only screens a version. Passing it is not an approval.
+      wait(
+        [0],
+        e.screen ? (e.yes ? 'Sent to the team vote' : 'Returned by the panel') : e.yes ? 'Accepted' : 'Rejected'
+      )
       break
     case 'Ready for inspection':
     case 'Stopped':
@@ -350,7 +354,7 @@ function chainHead(events, running) {
       active.delete(e.actor)
     if (e.type === 'Voting' || e.type === 'Dependencies') active.clear()
     if (e.type === 'Decision') {
-      add(e, e.yes ? 'Accepted' : 'Rejected')
+      add(e, e.screen ? (e.yes ? 'Sent to the team vote' : 'Returned by the panel') : e.yes ? 'Accepted' : 'Rejected')
       continue
     }
     if (e.type === 'Resumed' || e.type === 'Interrupted') {

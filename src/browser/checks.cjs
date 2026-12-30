@@ -8,8 +8,8 @@ const { randomUUID, createHash } = require('node:crypto')
 const { execFile } = require('node:child_process')
 const execute = require('node:util').promisify(execFile)
 const hash = s => createHash('sha256').update(s).digest('hex')
-// No network, no navigation and no outside resource. Every test frame runs under this policy,
-// and a released page carries the same one.
+// No network and no outside resource. Every test frame runs under this policy, and a released
+// page carries the same one. A policy cannot stop navigation, so tasks.cjs returns a page that tries.
 const pagePolicy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src data:"
 // Injected into each test frame as source text. See src/browser/injected/harness.cjs.

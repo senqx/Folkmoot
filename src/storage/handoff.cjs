@@ -255,27 +255,77 @@ function lastStep(p) {
   }
   throw Error('No verified activity checkpoint is available.')
 }
+// A rollback replaces these parts of a project.
+const replaced = ['artifacts', 'workspace', 'tests.json']
+const pendingFile = id => storage.safe('projects', String(id), 'rollback.json')
+const fileDigest = file => (fs.existsSync(file) ? sha(fs.readFileSync(file)) : null)
+// Put back everything an unfinished rollback moved aside. A part that never moved stays as it is.
+function putBack(id, { stage, had }) {
+  const here = (...parts) => storage.safe('projects', id, ...parts)
+  if (!fs.existsSync(here(stage))) return
+  for (const name of replaced) {
+    if (fs.existsSync(here(stage, name))) {
+      fs.rmSync(here(name), { recursive: true, force: true })
+      storage.renameLocal(here(stage, name), here(name))
+    } else if (!had.includes(name)) fs.rmSync(here(name), { recursive: true, force: true })
+  }
+  for (const folder of ['checkpoints', 'history'])
+    if (fs.existsSync(here(stage, folder)))
+      for (const name of fs.readdirSync(here(stage, folder)))
+        if (!fs.existsSync(here(folder, name))) storage.renameLocal(here(stage, folder, name), here(folder, name))
+  if (fs.existsSync(here(stage, 'journal.json')) && !fs.existsSync(here('journal.json')))
+    storage.renameLocal(here(stage, 'journal.json'), here('journal.json'))
+  fs.rmSync(here(stage), { recursive: true, force: true })
+}
+// Finish or undo a rollback that the service did not complete, after a crash for example.
+// The journal is written last, so an unchanged or missing journal means the rollback did not happen.
+function settle(p) {
+  const file = pendingFile(p.id)
+  if (!fs.existsSync(file)) return false
+  let pending = null
+  try {
+    pending = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {}
+  const usable =
+    /^\.discarded-[\w-]+$/.test(pending?.stage) &&
+    Array.isArray(pending.had) &&
+    pending.had.every(name => replaced.includes(name))
+  if (usable) {
+    const live = fileDigest(storage.journal(p.id))
+    if (live === null || live === pending.before) {
+      putBack(String(p.id), pending)
+      console.warn('Project %d had an unfinished rollback. Its files were put back.', p.id)
+    } else if (!pending.keep)
+      fs.rmSync(storage.safe('projects', String(p.id), pending.stage), { recursive: true, force: true })
+  }
+  fs.rmSync(file, { force: true })
+  return true
+}
 // Make a saved step the head of its project. The journal, files and published workspace
 // return to that step. Later steps, their files and their checkpoints are discarded, or
 // kept in a hidden folder of the project when `keep` is set.
 function rewind(p, event, { note, keep = false } = {}) {
+  settle(p)
   const { data } = loadStep(p, event)
   const r = structuredClone(data.journal)
   const id = String(p.id)
   const stage = '.discarded-' + crypto.randomUUID()
-  const moved = []
   const move = (...parts) => {
     const from = storage.safe('projects', id, ...parts)
     if (!fs.existsSync(from)) return
-    if (parts.length > 1) storage.dir('projects', id, stage, ...parts.slice(0, -1))
-    const to = storage.safe('projects', id, stage, ...parts)
-    storage.renameLocal(from, to)
-    moved.push([from, to])
+    storage.dir('projects', id, stage, ...parts.slice(0, -1))
+    storage.renameLocal(from, storage.safe('projects', id, stage, ...parts))
   }
-  const current = ['artifacts', 'workspace', 'tests.json']
-  storage.dir('projects', id, stage)
+  // Recorded first, so a failure or a crash at any later point can be undone.
+  const pending = {
+    stage,
+    keep,
+    had: replaced.filter(name => fs.existsSync(storage.safe('projects', id, name))),
+    before: fileDigest(storage.journal(p.id))
+  }
+  storage.atomic(pendingFile(id), pending)
   try {
-    for (const name of current) move(name)
+    for (const name of replaced) move(name)
     for (const f of data.files) {
       storage.dir('projects', id, 'artifacts', String(f.session))
       fs.writeFileSync(storage.safe('projects', id, 'artifacts', String(f.session), f.name), f.body, {
@@ -303,11 +353,12 @@ function rewind(p, event, { note, keep = false } = {}) {
     if (keep) move('journal.json')
     storage.atomic(storage.journal(p.id), r)
   } catch (error) {
-    for (const name of current) fs.rmSync(storage.safe('projects', id, name), { recursive: true, force: true })
-    for (const [from, to] of moved.reverse()) if (!fs.existsSync(from)) storage.renameLocal(to, from)
-    fs.rmSync(storage.safe('projects', id, stage), { recursive: true, force: true })
+    // If this fails too, the record stays and the next start puts the files back.
+    putBack(id, pending)
+    fs.rmSync(pendingFile(id), { force: true })
     throw error
   }
+  fs.rmSync(pendingFile(id), { force: true })
   if (!keep) fs.rmSync(storage.safe('projects', id, stage), { recursive: true, force: true })
   return r
 }
@@ -330,6 +381,7 @@ module.exports = {
   loadStep,
   lastStep,
   rewind,
+  settle,
   intact,
   safeArtifact
 }

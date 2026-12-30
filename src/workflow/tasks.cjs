@@ -107,7 +107,7 @@ function documentProblem(html) {
 }
 // A released page works offline and sends nothing. The policy in the page blocks the network
 // in every browser. This check names the cause, so the developer can repair it.
-function networkProblem(html) {
+function networkProblem(html, strict) {
   const resource = html.match(
     /<(?:link|img|audio|video|source|track|embed|input)\b[^>]*?\b(?:src|href|srcset|poster)\s*=\s*["']?\s*((?:https?:|wss?:|ftp:)?\/\/[^\s"'>]+)/i
   )
@@ -127,14 +127,30 @@ function networkProblem(html) {
       call[0].replace(/\s*\($/, '') +
       ', which needs the network. It must work offline and send nothing.'
     )
+  // The policy in the page cannot stop a page that sends its user elsewhere, so offline-v2
+  // returns one that tries. Changing only the part after # stays inside the page.
+  const leave =
+    strict &&
+    (html.match(/<meta\b[^>]*\bhttp-equiv\s*=\s*["']?refresh\b/i) ||
+      html.match(
+        /(?<![\w$.])(?:(?:window|document|self|top|parent|globalThis)\s*\.\s*)?location\s*\.\s*(?:href\s*=(?!=)|(?:assign|replace)\s*\()|(?<![\w$.])(?:window|document|self|top|parent|globalThis)\s*\.\s*(?:location\s*=(?!=)|open\s*\()/
+      ))
+  if (leave)
+    return (
+      'The page uses ' +
+      leave[0].replace(/\s*[(=].*$/, '').slice(0, 40) +
+      ' to leave itself. It must stay one page. Set location.hash to move inside it.'
+    )
   return ''
 }
 // The same policy the test browser applies, written into the page so that it also holds
 // when the user opens the released file.
 const policyTag = '<meta http-equiv="Content-Security-Policy" content="' + checks.pagePolicy + '">'
-function offline(html) {
+function offline(html, strict) {
   const page = html.replaceAll(policyTag, '')
-  const head = page.match(/<head\b[^>]*>/i) || page.match(/<html\b[^>]*>/i)
+  // A comment that mentions the head is not the head. From offline-v2 comments are skipped.
+  const text = strict ? page.replace(/<!--[\s\S]*?(?:-->|$)/g, x => ' '.repeat(x.length)) : page
+  const head = text.match(/<head\b[^>]*>/i) || text.match(/<html\b[^>]*>/i)
   const at = head.index + head[0].length
   return page.slice(0, at) + policyTag + page.slice(at)
 }
@@ -188,7 +204,9 @@ async function tasks({
   const plainWords = session.directionPolicy === 'plain-words-v1'
   // From offline-v1 a page that reaches for the network is returned to its developer, and
   // every accepted page carries a policy that blocks the network.
-  const offlinePages = session.networkPolicy === 'offline-v1'
+  // offline-v2 also returns a page that navigates away and keeps the policy out of comments.
+  const stayPut = session.networkPolicy === 'offline-v2'
+  const offlinePages = stayPut || session.networkPolicy === 'offline-v1'
   const said = (words, text) => plainWords && RegExp('^(?:' + words + ')[\\s.!,]*$', 'i').test(text)
   const agreed = text => said('yes|yep|yeah|ok|okay|sure|approved?|lgtm|looks good', text)
   const onward = text => said('go ahead|proceed|continue|keep going|go on', text)
@@ -716,8 +734,8 @@ async function tasks({
       const html = submittedDocument(raw)
       const problem = truncated
         ? 'The document was cut off.'
-        : documentProblem(html) || (offlinePages ? networkProblem(html) : '')
-      if (!problem) return offlinePages ? offline(html) : html
+        : documentProblem(html) || (offlinePages ? networkProblem(html, stayPut) : '')
+      if (!problem) return offlinePages ? offline(html, stayPut) : html
       note = '\n\nYour previous reply was not usable: ' + problem + ' Return one complete HTML document only.'
       event('Draft retry', 'A' + developer.id + ' · ' + problem, { actor: developer.id, workType: 'Implementation' })
     }
@@ -1005,10 +1023,14 @@ async function tasks({
   // A reviewer can prove an objection with one scenario that Thingmote runs on the version. A failing
   // scenario that triage keeps blocks the version and becomes a binding test.
   let proofs = 0
+  // A reviewer is asked once per version, also when the panel and the team vote both hear the objection.
+  const asked = new Set()
   async function prove(html, version, developer, comments) {
     const problems = []
     for (const c of comments) {
       const reviewer = actors.find(a => a.id === c.from)
+      if (asked.has(version + '/' + reviewer.id)) continue
+      asked.add(version + '/' + reviewer.id)
       event('Preparing', 'Writing a test for an objection to v' + version, { actor: reviewer.id, stage: 'Proof' })
       const rows = await askJson(
         reviewer,
@@ -1024,7 +1046,7 @@ async function tasks({
           '\n\nYour objection to v' +
           version +
           ': ' +
-          voting.anonymous(c.text) +
+          unnamed(c.text) +
           '\n\nWrite 1 scenario that fails on v' +
           version +
           ' if the objection is right. Give it exactly one expectation in then. Return {"scenarios":[...]}.',
@@ -1036,7 +1058,9 @@ async function tasks({
       const item = scenarioCase(rows[0], { author: reviewer })
       const proof = await verify(html, version, [item])
       const row = proof.cases[0]
-      const failed = row.passes === 0
+      // Only a scenario that reached its expectation and missed it on every run shows the problem.
+      // One that broke earlier, on a wrong selector for example, proves nothing about the version.
+      const failed = row.passes === 0 && !!row.disputed
       const kept = failed && (await triage(item, row, developer))
       const data = { actor: reviewer.id, scenario: item.scenario.id, version }
       if (!kept) {
@@ -1045,7 +1069,12 @@ async function tasks({
           item.scenario.id +
             (failed
               ? ' was dropped in triage.'
-              : ' passed ' + row.passes + ' of ' + proof.repetitions + ' runs on v' + version + '.'),
+              : row.passes === 0
+                ? ' gave no reproducible wrong result on v' +
+                  version +
+                  '. ' +
+                  String(row.failures?.[0] || '').slice(0, 240)
+                : ' passed ' + row.passes + ' of ' + proof.repetitions + ' runs on v' + version + '.'),
           data
         )
         continue
@@ -1232,4 +1261,4 @@ async function tasks({
     close(ticket, 'Returned')
   }
 }
-module.exports = tasks
+module.exports = Object.assign(tasks, { networkProblem, offline })
